@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WhaleDrop - Home</title>
+    
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-dark: #070A15;      
+            --bg-card: #151B2B;      
+            --bg-task: #202738; 
+            --purple-btn: #7C3AED;
+            --purple-btn-hover: #6D28D9;
+            --text-main: #FFFFFF;
+            --text-muted: #8E9BAE;
+            --success: #10B981;
+            --gem-color: #A855F7;
+            --border-color: rgba(255, 255, 255, 0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body { background-color: var(--bg-dark); color: var(--text-main); overflow-x: hidden; padding-bottom: 90px; }
+
+        /* --- Top In-App Alert (Custom Red Banner) --- */
+        .top-alert {
+            position: fixed; top: 16px; left: 16px; right: 16px;
+            background: linear-gradient(135deg, #DC2626, #B91C1C);
+            color: #FFF; padding: 14px 16px; border-radius: 14px;
+            display: flex; align-items: flex-start; gap: 12px; z-index: 9999;
+            transform: translateY(-150%); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 25px rgba(220, 38, 38, 0.4);
+            border: 1px solid #EF4444;
+        }
+        .top-alert.show { transform: translateY(0); }
+        .top-alert i.icon { font-size: 20px; margin-top: 2px; }
+        .top-alert-content { flex-grow: 1; font-size: 13px; font-weight: 600; line-height: 1.4; }
+        .top-alert .close-btn { font-size: 16px; color: rgba(255,255,255,0.7); cursor: pointer; }
+
+        /* --- FALLBACK OVERLAY --- */
+        #fallback-overlay {
+            display: none; position: fixed; inset: 0; background-color: var(--bg-dark); 
+            z-index: 9999; flex-direction: column; align-items: center; justify-content: center; 
+            text-align: center; padding: 24px;
+        }
+        #fallback-overlay i { font-size: 70px; color: #2AABEE; margin-bottom: 24px; filter: drop-shadow(0 0 20px rgba(42, 171, 238, 0.4));}
+        #fallback-overlay h2 { font-size: 22px; font-weight: 800; color: #FFF; margin-bottom: 12px; }
+        #fallback-overlay p { font-size: 14px; color: var(--text-muted); line-height: 1.6; max-width: 280px; }
+
+        /* --- LOADER --- */
+        #page-loader {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 75px; 
+            background-color: var(--bg-dark); z-index: 900;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease;
+        }
+        .loader-circle-wrap { position: relative; width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
+        .loader-ring {
+            position: absolute; inset: 0; border-radius: 50%;
+            border: 4px solid rgba(124, 58, 237, 0.1); border-top-color: #8B5CF6;
+            animation: spin 1.5s linear infinite;
+        }
+        .loader-gem { font-size: 45px; color: #A855F7; filter: drop-shadow(0 0 15px rgba(168, 85, 247, 0.6)); animation: pulseGem 2s infinite; }
+        .loader-title { font-size: 18px; font-weight: 700; color: #FFF; margin-bottom: 8px; }
+        .loader-sub { font-size: 13px; color: var(--text-muted); }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes pulseGem { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.95); opacity: 0.8; } }
+
+        #main-content { opacity: 0; transition: opacity 0.5s ease; padding: 0 16px; }
+        #main-content.visible { opacity: 1; }
+
+        /* --- Header --- */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; margin-bottom: 8px; } 
+        .brand-info { display: flex; align-items: center; gap: 10px; }
+        .brand-icon { width: 20px; height: 20px; color: var(--gem-color); font-size: 18px; filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.5)); }
+        .brand-text h2 { font-size: 16px; font-weight: 700; color: #FFF; } 
+        .brand-text p { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px;}
+        .status-badge { background: rgba(255, 255, 255, 0.05); color: var(--text-muted); padding: 4px 10px; border-radius: 16px; font-size: 10px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-shrink: 0;}
+        .status-dot { width: 6px; height: 6px; background-color: var(--success); border-radius: 50%; box-shadow: 0 0 8px rgba(16, 185, 129, 0.6); }
+
+        /* --- Premium Balance Card --- */
+        .balance-card { background: var(--bg-card); border-radius: 20px; padding: 20px; position: relative; margin-bottom: 16px; overflow: hidden; border: 1px solid var(--border-color); box-shadow: 0 8px 20px rgba(0,0,0,0.3);} 
+        .bc-title { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; font-weight: 600; }
+        .bc-amount { font-size: 36px; font-weight: 800; line-height: 1; margin-bottom: 10px; color: #FFF; position: relative; z-index: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 80%;} 
+        .bc-bottom { display: flex; align-items: center; gap: 12px; position: relative; z-index: 2;}
+        .bc-usd { color: var(--success); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px;} 
+        .bc-more { color: var(--text-muted); font-size: 11px; text-decoration: none; display: flex; align-items: center; gap: 4px; transition: color 0.2s;}
+        .bc-more:active { color: #FFF; }
+        
+        .floating-gem { 
+            position: absolute; right: 20px; top: 50%; transform: translateY(-50%); 
+            font-size: 60px; color: var(--gem-color); 
+            animation: floatGlow 3.5s ease-in-out infinite; z-index: 1;
+        }
+        @keyframes floatGlow { 
+            0%, 100% { transform: translateY(-50%); filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.4)); } 
+            50% { transform: translateY(-55%); filter: drop-shadow(0 0 25px rgba(168, 85, 247, 0.8)); } 
+        }
+
+        /* --- Action Buttons --- */
+        .action-row { display: flex; gap: 10px; margin-bottom: 20px; } 
+        .btn-main { flex: 1; padding: 14px 0; border-radius: 14px; border: none; font-size: 14px; font-weight: 700; color: white; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px; transition: transform 0.1s; } 
+        .btn-main:active { transform: scale(0.96); }
+        .btn-earn { background: linear-gradient(135deg, var(--purple-btn), var(--purple-btn-hover)); box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3); }
+        .btn-withdraw { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-color);}
+
+        /* --- Stats Grid --- */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; } 
+        .stat-box { 
+            background: var(--bg-card); border-radius: 14px; padding: 12px 6px; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            border: 1px solid rgba(255,255,255,0.03); overflow: hidden;
+            cursor: pointer; transition: transform 0.15s, background 0.2s;
+        }
+        .stat-box:active { transform: scale(0.95); background: #2A3347; }
+        .stat-icon { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(124, 58, 237, 0.2); color: #A78BFA; display: flex; justify-content: center; align-items: center; font-size: 14px; margin-bottom: 6px; flex-shrink: 0;}
+        .stat-label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; font-weight: 500;}
+        .stat-value { font-size: 14px; font-weight: 800; color: #FFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;}
+
+        /* --- Watch Ads Card --- */
+        .section-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; color: #FFF;} 
+        .ad-card { 
+            background: linear-gradient(90deg, #001A3A 0%, #001024 100%); border: 1px solid rgba(14, 165, 233, 0.2); 
+            border-radius: 16px; padding: 16px; position: relative; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+        }
+        .ad-badge { 
+            position: absolute; top: 0; right: 0; background: #002D5A; padding: 3px 10px; border-radius: 0 16px 0 10px; font-size: 9px; font-weight: 800; color: #FACC15; 
+            border-left: 1px solid rgba(14, 165, 233, 0.3); border-bottom: 1px solid rgba(14, 165, 233, 0.3);
+        }
+        .play-circle { width: 40px; height: 40px; background: #0EA5E9; color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 16px; box-shadow: 0 0 15px rgba(14, 165, 233, 0.4); padding-left: 3px; flex-shrink: 0;}
+        .ad-info { margin-left: 12px; flex-grow: 1;}
+        .ad-title { font-weight: 800; font-size: 12px; margin-bottom: 4px; color: #FFF;}
+        .ad-reward { font-size: 11px; font-weight: 800; color: #38BDF8; display: flex; align-items: center; gap: 4px;}
+        .btn-watch { background: #0EA5E9; border: none; padding: 8px 16px; border-radius: 10px; color: white; font-weight: 700; font-size: 12px; cursor: pointer; transition: 0.1s;}
+        .btn-watch:active { transform: scale(0.95); }
+        .btn-watch:disabled { background: #475569; opacity: 0.7; cursor: not-allowed; }
+
+        /* --- Featured Tasks --- */
+        .task-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .task-header h3 { font-size: 14px; font-weight: 800; color: #FFF;} 
+        .task-header a { color: var(--purple-btn); font-size: 12px; text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 4px;}
+        
+        .task-list { display: flex; flex-direction: column; gap: 10px; } 
+        
+        .task-item { 
+            background: var(--bg-task); padding: 16px; border-radius: 16px; 
+            display: flex; justify-content: space-between; align-items: center; 
+            border: 1px solid transparent; cursor: pointer; transition: background 0.2s;
+        }
+        .task-item:active { background: #2A3347; }
+        .task-item.disabled { pointer-events: none; opacity: 0.8; }
+        
+        .task-left { display: flex; align-items: center; gap: 14px; overflow: hidden; flex-grow: 1;}
+        
+        .t-icon { width: 34px; height: 34px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 16px; color: white; flex-shrink: 0; box-shadow: 0 3px 8px rgba(0,0,0,0.2); overflow: hidden;} 
+        .t-icon img { width: 100%; height: 100%; object-fit: cover; }
+        .bg-tg { background: #2AABEE; }
+        .bg-x { background: #000000; }
+        .bg-web { background: #A855F7; } 
+        
+        .t-title { font-size: 14px; font-weight: 600; color: #FFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;} 
+        
+        .task-right { display: flex; align-items: center; gap: 12px; }
+        .t-reward-pill { display: flex; align-items: center; gap: 6px; color: #A855F7; font-size: 12px; font-weight: 700; } 
+        .t-action-icon { color: #64748B; font-size: 14px; font-weight: bold;}
+        
+        .t-spinner { color: var(--gem-color); font-size: 16px; animation: spin 1s linear infinite; }
+        .t-timer { background: rgba(245, 158, 11, 0.2); border: 1px solid #F59E0B; color: #F59E0B; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 800; }
+
+        .task-item.completed { background: rgba(26, 34, 53, 0.4); border-color: rgba(16, 185, 129, 0.1); cursor: default;}
+        .task-item.completed:active { background: rgba(26, 34, 53, 0.4); }
+        .task-item.completed .t-icon { background: rgba(16, 185, 129, 0.1); box-shadow: none; border: 1px solid rgba(16, 185, 129, 0.3); color: var(--success); }
+        .task-item.completed .t-icon img { opacity: 0.5; filter: grayscale(100%); }
+        .task-item.completed .t-title { color: var(--text-muted); text-decoration: line-through; opacity: 0.7;}
+        .task-item.completed .t-reward-pill { color: #64748B; }
+
+        /* --- Modals --- */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 2000;
+            display: none; align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 0.3s; padding: 20px;
+        }
+        .modal-box {
+            width: 100%; max-width: 320px; border-radius: 20px; padding: 24px; text-align: center;
+            transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .warning-theme { background: linear-gradient(180deg, #EA580C 0%, #B91C1C 100%); border: 1px solid #F97316; box-shadow: 0 10px 30px rgba(220, 38, 38, 0.4); }
+        .success-theme { background: var(--bg-card); border: 1px solid var(--success); box-shadow: 0 10px 30px rgba(16, 185, 129, 0.2); }
+        
+        .modal-icon { font-size: 50px; margin-bottom: 12px; color: #FFF;}
+        .modal-icon.success-icon { color: var(--success); filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.5));}
+        .modal-title { font-size: 20px; font-weight: 800; color: #FFF; margin-bottom: 12px; }
+        .modal-desc { font-size: 14px; font-weight: 500; color: rgba(255,255,255,0.9); margin-bottom: 24px; line-height: 1.5; }
+        .modal-desc.light { color: var(--text-muted); }
+        .modal-btn { width: 100%; padding: 14px; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; border: none; transition: 0.2s; background: #FFF; color: #B91C1C; }
+        .modal-btn:active { transform: scale(0.95); }
+        .modal-btn.success-btn { background: var(--success); color: #FFF; }
+
+        /* --- Fixed Bottom Navigation --- */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 75px;
+            background: #070A15; border-top: 1px solid rgba(255,255,255,0.03);
+            display: flex; justify-content: space-around; align-items: center; padding: 0 10px; z-index: 1000;
+        }
+        .nav-item { color: #475569; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 100%; cursor: pointer; transition: color 0.2s;}
+        .nav-item.active { color: #A855F7; }
+        .nav-item i { font-size: 22px; margin-bottom: 6px; }
+        .nav-item span { font-size: 11px; font-weight: 600; }
+        
+        .nav-play-wrapper { position: relative; width: 64px; height: 100%; display: flex; justify-content: center; cursor: pointer;}
+        .nav-play-btn { 
+            position: absolute; top: -20px; background: linear-gradient(135deg, #F59E0B, #EA580C); 
+            width: 58px; height: 58px; border-radius: 50%; display: flex; justify-content: center; align-items: center; 
+            color: white; font-size: 24px; box-shadow: 0 0 20px rgba(245, 158, 11, 0.3); border: 6px solid #070A15; transition: transform 0.1s;
+        }
+        .nav-play-btn:active { transform: scale(0.92); }
+        .nav-play-text { position: absolute; bottom: 10px; color: #475569; font-size: 11px; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <div id="topAlertBanner" class="top-alert">
+        <i class="fa-solid fa-circle-exclamation icon"></i>
+        <div class="top-alert-content" id="topAlertText">
+            You must join the Telegram channel first! Please join and try again.
+        </div>
+        <i class="fa-solid fa-xmark close-btn" onclick="closeTopAlert()"></i>
+    </div>
+
+    <div id="fallback-overlay">
+        <i class="fa-brands fa-telegram"></i>
+        <h2>Telegram Only</h2>
+        <p>Please open this app inside Telegram.</p>
+    </div>
+
+    <div id="page-loader">
+        <div class="loader-circle-wrap">
+            <div class="loader-ring"></div>
+            <i class="fa-solid fa-gem loader-gem"></i>
+        </div>
+        <div class="loader-title">Preparing your home</div>
+        <div class="loader-sub">Authenticating...</div>
+    </div>
+
+    <div class="modal-overlay" id="adWarningModal">
+        <div class="modal-box warning-theme">
+            <div class="modal-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
+            <div class="modal-title">Important!</div>
+            <div class="modal-desc">You need to <strong>CLICK INSIDE the ad</strong> (not just watch it) to earn your <span class="coin-name">WDC</span> reward!<br><br><span style="font-size: 12px; opacity: 0.8;">Tap on any button within the ad screen before closing it.</span></div>
+            <button class="modal-btn" onclick="proceedToAd()">Got it!</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="adFailedModal">
+        <div class="modal-box warning-theme">
+            <div class="modal-icon"><i class="fa-solid fa-hand-pointer"></i></div>
+            <div class="modal-title">Verification Failed!</div>
+            <div class="modal-desc">You closed the ad without clicking inside it.<br><br><strong>You MUST click on the ad</strong> at least once to get your reward!</div>
+            <button class="modal-btn" onclick="closeFailedModal()">I Understand</button>
+        </div>
+    </div>
+    
+    <div class="modal-overlay" id="adTimeFailedModal">
+        <div class="modal-box warning-theme">
+            <div class="modal-icon"><i class="fa-solid fa-stopwatch"></i></div>
+            <div class="modal-title">Too Fast!</div>
+            <div class="modal-desc">You closed the ad before 15 seconds.<br><br><strong>You must watch the entire ad</strong> to receive your reward!</div>
+            <button class="modal-btn" onclick="closeTimeFailedModal()">I Understand</button>
+        </div>
+    </div>
+    
+    <div class="modal-overlay" id="rewardSuccessModal">
+        <div class="modal-box success-theme">
+            <div class="modal-icon success-icon"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="modal-title">Reward Received!</div>
+            <div class="modal-desc light" id="rewardSuccessText">You have earned successfully.</div>
+            <button class="modal-btn success-btn" onclick="closeSuccessModal()">Awesome!</button>
+        </div>
+    </div>
+
+    <div id="main-content">
+        
+        <div class="header">
+            <div class="brand-info">
+                <i class="fa-solid fa-gem brand-icon"></i>
+                <div class="brand-text">
+                    <h2>WhaleDrop</h2>
+                    <p id="userNameHome">@loading...</p>
+                </div>
+            </div>
+            <div class="status-badge"><span class="status-dot"></span> Online</div>
+        </div>
+
+        <div class="balance-card">
+            <i class="fa-solid fa-gem floating-gem"></i>
+            <div class="bc-title">YOUR <span class="coin-name">WDC</span></div>
+            <div class="bc-amount" id="balanceHome">0</div>
+            <div class="bc-bottom">
+                <span class="bc-usd"><i class="fa-brands fa-usps"></i> ≈$<span id="usdValueHome">0.000</span> USDT</span>
+                <a href="earn.html" class="bc-more">Earn more <i class="fa-solid fa-arrow-right"></i></a>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <button class="btn-main btn-earn" onclick="goTo('earn')">
+                <i class="fa-solid fa-bolt"></i> Earn
+            </button>
+            <button class="btn-main btn-withdraw" onclick="goTo('account')">
+                <i class="fa-solid fa-wallet"></i> Withdraw
+            </button>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-box" onclick="goTo('earn')">
+                <div class="stat-icon"><i class="fa-regular fa-circle-check"></i></div>
+                <div class="stat-label">Tasks</div>
+                <div class="stat-value" id="stat-tasks">0/0</div> 
+            </div>
+            <div class="stat-box" onclick="goTo('refer')">
+                <div class="stat-icon"><i class="fa-solid fa-trophy"></i></div>
+                <div class="stat-label">Rank</div>
+                <div class="stat-value" id="stat-rank">Unranked</div> 
+            </div>
+            <div class="stat-box" onclick="goTo('refer')">
+                <div class="stat-icon"><i class="fa-solid fa-user-group"></i></div>
+                <div class="stat-label">Refs</div>
+                <div class="stat-value" id="stat-refs">0</div> 
+            </div>
+        </div>
+
+        <div class="section-title">
+            💰 Watch Ads & Earn!
+        </div>
+        
+        <div class="ad-card">
+            <div class="ad-badge">HOT</div>
+            <div class="play-circle"><i class="fa-solid fa-play"></i></div>
+            <div class="ad-info">
+                <div class="ad-title">WATCH AD #1</div>
+                <div class="ad-reward"><i class="fa-solid fa-gem"></i> <span id="adRewardDisplay">50</span> <span class="coin-name">WDC</span></div>
+            </div>
+            <button class="btn-watch" id="btnWatchAd" onclick="showAdWarning()">Watch</button>
+        </div>
+
+        <div class="task-header">
+            <h3>Featured Tasks</h3>
+            <a href="earn.html">All <i class="fa-solid fa-arrow-right"></i></a>
+        </div>
+        
+        <div class="task-list" id="home-tasks-list">
+            <div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading...</div>
+        </div>
+
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="if(tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');">
+            <i class="fa-solid fa-border-all"></i><span>Home</span>
+        </div>
+        <div class="nav-item" onclick="goTo('earn')">
+            <i class="fa-solid fa-list-check"></i><span>Earn</span>
+        </div>
+        <div class="nav-play-wrapper" onclick="goTo('play')">
+            <div class="nav-play-btn"><i class="fa-solid fa-gamepad"></i></div>
+            <span class="nav-play-text">Play</span>
+        </div>
+        <div class="nav-item" onclick="goTo('refer')">
+            <i class="fa-solid fa-gift"></i><span>Refer</span>
+        </div>
+        <div class="nav-item" onclick="goTo('account')">
+            <i class="fa-regular fa-user"></i><span>Account</span>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.setHeaderColor('#070A15'); 
+        tg.setBackgroundColor('#070A15');
+
+        function goTo(pageName) {
+            if(tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+            window.location.href = pageName + '.html';
+        }
+
+        function formatNumber(num) {
+            if (num >= 1000000000) return (num / 1000000000).toFixed(1).replace(/\.0$/, '') + 'B';
+            if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+            return num;
+        }
+
+        let currentUser = tg.initDataUnsafe?.user;
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBu9K6UjP5THQg27jlImfahdc8kYjj9v-E",
+            authDomain: "whale-drop.firebaseapp.com",
+            projectId: "whale-drop",
+            storageBucket: "whale-drop.firebasestorage.app",
+            messagingSenderId: "502918699461",
+            appId: "1:502918699461:web:f1b94d5c1ebabd94d653ac"
+        };
+        
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let currentAdZone = ''; 
+        let currentAdReward = 50; 
+        let exchangeRate = 0.0001; 
+        let refBonusAmount = 50; 
+        let totalSystemTasks = 0; 
+        let currentCoinName = "WDC";
+
+        let adsLimit = 1000; 
+        let adsWatchedToday = 0;
+        let lastAdDate = '';
+
+        let isAdPlaying = false;
+        let userClickedAd = false;
+        let adStartTime = 0; 
+
+        let allTasks = [];
+        let userCompletedTasks = [];
+        let userTaskTimestamps = {};
+
+        window.addEventListener('blur', () => { if (isAdPlaying) userClickedAd = true; });
+        window.addEventListener('pagehide', () => { if (isAdPlaying) userClickedAd = true; });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && isAdPlaying) userClickedAd = true;
+        });
+
+        setTimeout(() => {
+            const loader = document.getElementById('page-loader');
+            if(loader && loader.style.display !== 'none') {
+                loader.style.opacity = '0';
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                    document.getElementById('main-content').classList.add('visible');
+                }, 500);
+            }
+        }, 4000);
+
+        function sendBotNotification(userId, textMsg, replyMarkup = null) {
+            db.collection('settings').doc('bot').get().then(botDoc => {
+                if (!botDoc.exists || !botDoc.data().token) return;
+                const botToken = botDoc.data().token;
+                const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
+                
+                let payload = { chat_id: userId, text: textMsg, parse_mode: 'HTML' };
+                if (replyMarkup) payload.reply_markup = replyMarkup;
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }).catch(e => console.error("Fetch error on bot message:", e));
+            }).catch(e => console.error("Database error on bot token:", e));
+        }
+
+        function showTopAlert(message) {
+            if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+            const alertBanner = document.getElementById('topAlertBanner');
+            document.getElementById('topAlertText').innerText = message;
+            alertBanner.classList.add('show');
+            setTimeout(() => { alertBanner.classList.remove('show'); }, 4000);
+        }
+        function closeTopAlert() { document.getElementById('topAlertBanner').classList.remove('show'); }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!currentUser) {
+                document.getElementById('page-loader').style.display = 'none';
+                document.getElementById('fallback-overlay').style.display = 'flex';
+                return; 
+            }
+
+            const localUid = localStorage.getItem('wdc_device_uid');
+            if (localUid && localUid !== currentUser.id.toString()) {
+                document.body.innerHTML = `
+                    <div style="display:flex; height:100vh; align-items:center; justify-content:center; flex-direction:column; padding:20px; text-align:center; background:#070A15;">
+                        <i class="fa-solid fa-ban" style="font-size:60px; color:#EF4444; margin-bottom:20px;"></i>
+                        <h2 style="color:#FFF; font-weight:800;">Device Blocked</h2>
+                        <p style="color:#64748B; font-size:14px; margin-top:10px; line-height:1.5;">Multiple accounts are not allowed on the same device. Your device has been restricted to prevent abuse.</p>
+                    </div>
+                `;
+                return;
+            } else {
+                localStorage.setItem('wdc_device_uid', currentUser.id.toString());
+            }
+
+            initApp();
+        });
+
+        function initApp() {
+            fetchSystemSettings();
+            fetchTotalTasks();
+
+            const userRef = db.collection('users').doc(currentUser.id.toString());
+            
+            userRef.get().then(docSnap => {
+                if (!docSnap.exists) {
+                    let refBy = tg.initDataUnsafe?.start_param || null;
+                    userRef.set({
+                        id: currentUser.id.toString(),
+                        username: currentUser.username || currentUser.first_name,
+                        balance_wdc: 0, 
+                        total_referrals: 0,
+                        completedTasks: [],
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        referred_by: refBy
+                    });
+
+                    // --- NEW USER WELCOME MESSAGE FROM DATABASE ---
+                    db.collection('settings').doc('bot').get().then(botDoc => {
+                        let welcomeMsg = `🎉 <b>Welcome to WhaleDrop!</b>\n\nStart completing tasks, inviting friends, and watching ads to earn ${currentCoinName}.`;
+                        if(botDoc.exists && botDoc.data().welcome_msg) {
+                            welcomeMsg = botDoc.data().welcome_msg;
+                        }
+                        let inlineKeyboard = {
+                            inline_keyboard: [[ { text: "Open App 🚀", url: "https://t.me/Whale_Drop_Bot/app" } ]]
+                        };
+                        sendBotNotification(currentUser.id.toString(), welcomeMsg, inlineKeyboard);
+                    });
+
+                    if (refBy && refBy !== currentUser.id.toString()) {
+                        const referrerRef = db.collection('users').doc(refBy);
+                        referrerRef.update({
+                            balance_wdc: firebase.firestore.FieldValue.increment(refBonusAmount), 
+                            total_referrals: firebase.firestore.FieldValue.increment(1)
+                        }).then(() => {
+                            let refMsg = `🎁 <b>Referral Bonus!</b>\n\nYou received +${formatNumber(refBonusAmount)} ${currentCoinName} because your friend joined via your link!`;
+                            sendBotNotification(refBy, refMsg);
+                        }).catch(e => console.log("Referrer update failed", e));
+                    }
+                } else {
+                    if(docSnap.data().username !== (currentUser.username || currentUser.first_name)){
+                        userRef.update({ username: currentUser.username || currentUser.first_name });
+                    }
+                }
+
+                userRef.onSnapshot((doc) => {
+                    if(doc.exists) {
+                        const data = doc.data();
+                        userCompletedTasks = data.completedTasks || [];
+                        userTaskTimestamps = data.task_timestamps || {};
+                        
+                        adsWatchedToday = data.ads_watched_today || 0;
+                        lastAdDate = data.last_ad_date || "";
+
+                        updateUI(data);
+                        renderHomeTasks();
+                    }
+                });
+
+                loadTasks();
+
+            }).catch(error => {
+                console.error("Initialization Error:", error);
+                document.getElementById('page-loader').style.display = 'none';
+                document.getElementById('main-content').classList.add('visible');
+            });
+        }
+
+        function loadAdScript(zoneId) {
+            let existingScript = document.getElementById('dynamic-ad-sdk');
+            if (existingScript) existingScript.remove();
+            let script = document.createElement('script');
+            script.id = 'dynamic-ad-sdk';
+            script.src = '//libtl.com/sdk.js';
+            script.setAttribute('data-zone', zoneId);
+            script.setAttribute('data-sdk', 'show_' + zoneId);
+            document.head.appendChild(script);
+        }
+
+        async function fetchSystemSettings() {
+            try {
+                const sysSnap = await db.collection('settings').doc('system').get();
+                if (sysSnap.exists) {
+                    let sysData = sysSnap.data();
+                    if(sysData.wdc_rate) exchangeRate = parseFloat(sysData.wdc_rate);
+                    if(sysData.referral_bonus) refBonusAmount = parseInt(sysData.referral_bonus);
+                    if(sysData.coin_name) {
+                        currentCoinName = sysData.coin_name;
+                        document.querySelectorAll('.coin-name').forEach(el => el.innerText = currentCoinName);
+                    }
+                }
+            } catch(e) { console.error("Error fetching system settings:", e); }
+
+            try {
+                const adSnap = await db.collection('settings').doc('ads').get();
+                if (adSnap.exists) {
+                    const data = adSnap.data();
+                    if(data.zone_id) currentAdZone = data.zone_id;
+                    if(data.reward_amount) currentAdReward = data.reward_amount;
+                    if(data.ads_limit) adsLimit = parseInt(data.ads_limit);
+                }
+                document.getElementById('adRewardDisplay').innerText = formatNumber(currentAdReward);
+            } catch(e) { console.error("Error fetching ad settings:", e); }
+            
+            if (currentAdZone) {
+                loadAdScript(currentAdZone);
+            }
+        }
+        
+        async function fetchTotalTasks() {
+            try {
+                const tasksSnap = await db.collection('tasks').get();
+                totalSystemTasks = tasksSnap.size;
+            } catch(e) { console.error(e); }
+        }
+
+        async function updateLiveRank() {
+            try {
+                const snap = await db.collection('users').get();
+                let usersArray = [];
+                snap.forEach(doc => {
+                    usersArray.push({
+                        id: doc.id,
+                        bal: doc.data().balance_wdc || 0
+                    });
+                });
+                
+                usersArray.sort((a, b) => b.bal - a.bal);
+                
+                let myIndex = usersArray.findIndex(u => u.id === currentUser.id.toString());
+                if(myIndex !== -1) {
+                    document.getElementById('stat-rank').innerText = "#" + formatNumber(myIndex + 1);
+                } else {
+                    document.getElementById('stat-rank').innerText = "Unranked";
+                }
+            } catch(e) {
+                document.getElementById('stat-rank').innerText = "Top 10K"; 
+            }
+        }
+
+        function updateUI(data) {
+            let uname = data.username ? "@" + data.username : "@guest";
+            let rawBal = data.balance_wdc || 0;
+            let usd = (rawBal * exchangeRate).toFixed(4); 
+            let rawRefs = data.total_referrals || 0;
+            let completedTaskCount = userCompletedTasks.length;
+            
+            document.getElementById('userNameHome').innerText = uname;
+            document.getElementById('balanceHome').innerText = formatNumber(rawBal);
+            document.getElementById('usdValueHome').innerText = usd;
+            document.getElementById('stat-refs').innerText = formatNumber(rawRefs);
+            document.getElementById('stat-tasks').innerText = `${formatNumber(completedTaskCount)}/${formatNumber(totalSystemTasks)}`;
+            
+            updateLiveRank(); 
+        }
+
+        function loadTasks() {
+            db.collection('tasks').orderBy('createdAt', 'desc').limit(4).onSnapshot(snap => {
+                allTasks = [];
+                snap.forEach(doc => {
+                    allTasks.push({id: doc.id, ...doc.data()});
+                });
+                renderHomeTasks();
+                
+                setTimeout(() => {
+                    const loader = document.getElementById('page-loader');
+                    if(loader && loader.style.display !== 'none') {
+                        loader.style.opacity = '0';
+                        setTimeout(() => {
+                            loader.style.display = 'none';
+                            document.getElementById('main-content').classList.add('visible');
+                        }, 500);
+                    }
+                }, 100); 
+            });
+        }
+
+        function renderHomeTasks() {
+            const list = document.getElementById('home-tasks-list');
+            list.innerHTML = '';
+            
+            if(allTasks.length === 0) {
+                list.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;">No tasks available right now.</div>`;
+                return;
+            }
+
+            allTasks.forEach(task => {
+                let isCompleted = userCompletedTasks.includes(task.id);
+                
+                if (!isCompleted && task.limit > 0 && (task.completedCount || 0) >= task.limit) {
+                    return; 
+                }
+
+                let completionTime = userTaskTimestamps[task.id] || 0;
+                let hoursPassed = (Date.now() - completionTime) / (1000 * 60 * 60);
+
+                if (isCompleted && hoursPassed >= 24) {
+                    if (task.isRepeatable) {
+                        isCompleted = false; 
+                    } else return; 
+                }
+
+                let iconHTML = '';
+                if(task.icon_url) {
+                    iconHTML = `<div class="t-icon"><img src="${task.icon_url}" alt="icon"></div>`;
+                } else {
+                    if(task.platform === 'telegram') iconHTML = '<div class="t-icon bg-tg"><i class="fa-brands fa-telegram"></i></div>';
+                    else if(task.platform === 'twitter' || task.platform === 'x') iconHTML = '<div class="t-icon bg-x"><i class="fa-brands fa-x-twitter"></i></div>';
+                    else if(task.platform === 'whatsapp') iconHTML = '<div class="t-icon" style="background: #25D366;"><i class="fa-brands fa-whatsapp"></i></div>';
+                    else iconHTML = '<div class="t-icon bg-web"><i class="fa-solid fa-bolt"></i></div>';
+                }
+
+                if (isCompleted) {
+                    list.innerHTML += `
+                        <div class="task-item completed" id="task-${task.id}">
+                            <div class="task-left">
+                                <div class="t-icon" style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: var(--success);"><i class="fa-solid fa-check"></i></div>
+                                <div class="t-title" style="color: var(--text-muted); text-decoration: line-through; opacity: 0.7;">${task.title}</div>
+                            </div>
+                            <div class="task-right">
+                                <div class="t-reward-pill" style="color: #64748B;"><i class="fa-solid fa-gem"></i> ${formatNumber(task.reward)}</div>
+                                <i class="fa-solid fa-check-circle" style="color: var(--success);"></i>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    let waitSecs = task.waitTime || 6;
+                    list.innerHTML += `
+                        <div class="task-item" id="task-${task.id}" onclick="processTaskInteractive(this, '${task.id}', '${task.link}', ${task.reward}, '${task.platform}', ${waitSecs})">
+                            <div class="task-left">
+                                ${iconHTML}
+                                <div class="t-title">${task.title}</div>
+                            </div>
+                            <div class="task-right">
+                                <div class="t-reward-pill"><i class="fa-solid fa-gem"></i> ${formatNumber(task.reward)}</div>
+                                <i class="fa-solid fa-arrow-right t-action-icon"></i>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            if(list.innerHTML === '') {
+                list.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;">No tasks available right now.</div>`;
+            }
+        }
+
+        async function verifyTelegramJoin(channelUsername, userId) {
+            try {
+                const botDoc = await db.collection('settings').doc('bot').get();
+                if (!botDoc.exists || !botDoc.data().token) return true; 
+                const botToken = botDoc.data().token;
+                if(!channelUsername.startsWith('@')) channelUsername = '@' + channelUsername;
+
+                const res = await fetch(`https://api.telegram.org/bot${botToken}/getChatMember?chat_id=${channelUsername}&user_id=${userId}`);
+                const data = await res.json();
+
+                if (data.ok && ['member', 'administrator', 'creator'].includes(data.result.status)) {
+                    return true;
+                }
+                return false;
+            } catch(e) {
+                return true; 
+            }
+        }
+
+        async function processTaskInteractive(element, taskId, link, reward, platform, waitTimeSec) {
+            if (element.classList.contains('disabled')) return;
+            if(tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+
+            const rightSide = element.querySelector('.task-right');
+            const originalRightHTML = rightSide.innerHTML;
+
+            element.classList.add('disabled');
+            rightSide.innerHTML = `
+                <div class="t-reward-pill"><i class="fa-solid fa-gem"></i> ${formatNumber(reward)}</div>
+                <i class="fa-solid fa-circle-notch t-spinner"></i>
+            `;
+
+            if (platform === 'telegram' || link.includes('t.me/')) {
+                tg.openTelegramLink(link) || tg.openLink(link);
+            } else {
+                tg.openLink(link);
+            }
+
+            let waitMs = waitTimeSec * 1000;
+
+            setTimeout(async () => {
+                let verificationPassed = true;
+
+                if (platform === 'telegram' && link.includes('t.me/')) {
+                    let channelName = link.split('t.me/')[1];
+                    if(channelName.includes('?')) channelName = channelName.split('?')[0];
+                    if (!channelName.startsWith('+')) { 
+                        verificationPassed = await verifyTelegramJoin(channelName, currentUser.id);
+                    }
+                }
+
+                if (verificationPassed) {
+                    await completeTaskDB(taskId, reward, element);
+                } else {
+                    showTopAlert("You must join the Telegram channel first! Please join and try again.");
+                    startTaskCooldown(element, originalRightHTML, reward);
+                }
+            }, waitMs); 
+        }
+
+        function startTaskCooldown(element, originalRightHTML, reward) {
+            const rightSide = element.querySelector('.task-right');
+            let timeLeft = 10;
+
+            const timerInterval = setInterval(() => {
+                rightSide.innerHTML = `
+                    <div class="t-reward-pill"><i class="fa-solid fa-gem"></i> ${formatNumber(reward)}</div>
+                    <div class="t-timer">${timeLeft}s</div>
+                `;
+                timeLeft--;
+
+                if (timeLeft < 0) {
+                    clearInterval(timerInterval);
+                    element.classList.remove('disabled');
+                    rightSide.innerHTML = originalRightHTML; 
+                }
+            }, 1000);
+        }
+
+        async function completeTaskDB(taskId, reward, element) {
+            try {
+                await db.runTransaction(async (t) => {
+                    const uRef = db.collection('users').doc(currentUser.id.toString());
+                    const taskRef = db.collection('tasks').doc(taskId);
+                    
+                    const [uDoc, taskDoc] = await Promise.all([t.get(uRef), t.get(taskRef)]);
+                    const uData = uDoc.data();
+
+                    if(taskDoc.exists) {
+                        let tData = taskDoc.data();
+                        if (tData.limit > 0 && (tData.completedCount || 0) >= tData.limit) {
+                            throw "Task limit reached!";
+                        }
+                        t.update(taskRef, { completedCount: firebase.firestore.FieldValue.increment(1) });
+                    }
+
+                    const lastDone = uData.task_timestamps ? uData.task_timestamps[taskId] : 0;
+                    const hoursPassed = (Date.now() - (lastDone || 0)) / (1000 * 60 * 60);
+                    
+                    if (uData.completedTasks && uData.completedTasks.includes(taskId) && hoursPassed < 24) {
+                        throw "Already completed recently";
+                    }
+
+                    let newCompleted = (uData.completedTasks || []).filter(id => id !== taskId);
+                    newCompleted.push(taskId);
+
+                    t.update(uRef, {
+                        balance_wdc: firebase.firestore.FieldValue.increment(reward),
+                        completedTasks: newCompleted,
+                        [`task_timestamps.${taskId}`]: Date.now()
+                    });
+                });
+
+                showRewardSuccess(`+${formatNumber(reward)} ${currentCoinName} for completing the task!`);
+
+            } catch (e) {
+                console.log(e);
+                if(e === "Task limit reached!") {
+                    tg.showAlert("This task has reached its maximum completion limit.");
+                    if (element) element.style.display = 'none';
+                }
+            }
+        }
+
+        function showAdWarning() {
+            if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('warning');
+            const modal = document.getElementById('adWarningModal');
+            modal.style.display = 'flex';
+            setTimeout(() => { modal.style.opacity = '1'; modal.querySelector('.modal-box').style.transform = 'scale(1)'; }, 10);
+        }
+
+        function proceedToAd() {
+            const modal = document.getElementById('adWarningModal');
+            modal.style.opacity = '0';
+            modal.querySelector('.modal-box').style.transform = 'scale(0.9)';
+            setTimeout(() => { modal.style.display = 'none'; watchAdManual(); }, 300);
+        }
+
+        function watchAdManual() {
+            const btn = document.getElementById('btnWatchAd');
+            btn.innerText = "Loading...";
+            btn.disabled = true;
+
+            if (!currentAdZone) {
+                tg.showAlert("Ad network is not configured. Please wait for the admin to set it up.");
+                btn.innerText = "Watch";
+                btn.disabled = false;
+                return;
+            }
+
+            let todayStr = new Date().toLocaleDateString('en-US');
+            if (lastAdDate === todayStr && adsWatchedToday >= adsLimit) {
+                tg.showAlert("Daily Ad Limit Reached! Please come back tomorrow.");
+                btn.innerText = "Watch";
+                btn.disabled = false;
+                return;
+            }
+
+            userClickedAd = false;
+            isAdPlaying = true;
+            adStartTime = Date.now(); 
+
+            const functionName = 'show_' + currentAdZone;
+            if (typeof window[functionName] === 'function') {
+                window[functionName]('rewarded').then(() => { handleAdCompletion(btn); })
+                .catch(e => {
+                    window[functionName]('int').then(() => { handleAdCompletion(btn); })
+                    .catch(err => {
+                        isAdPlaying = false; tg.showAlert("Ad closed early or unavailable. Try again later.");
+                        btn.innerText = "Watch"; btn.disabled = false;
+                    });
+                });
+            } else {
+                isAdPlaying = false; tg.showAlert("Ad network is not ready. Please try again in a few seconds.");
+                btn.innerText = "Watch"; btn.disabled = false;
+            }
+        }
+
+        function handleAdCompletion(btn) {
+            setTimeout(() => {
+                isAdPlaying = false;
+                btn.innerText = "Watch";
+                btn.disabled = false;
+
+                let timeSpentSeconds = (Date.now() - adStartTime) / 1000;
+
+                if (timeSpentSeconds < 15) { showTimeFailedModal(); } 
+                else if (!userClickedAd) { showAdFailedModal(); } 
+                else { grantAdReward(); }
+            }, 500);
+        }
+
+        function showTimeFailedModal() {
+            if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+            const modal = document.getElementById('adTimeFailedModal');
+            modal.style.display = 'flex';
+            setTimeout(() => { modal.style.opacity = '1'; modal.querySelector('.modal-box').style.transform = 'scale(1)'; }, 10);
+        }
+        function closeTimeFailedModal() {
+            if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            const modal = document.getElementById('adTimeFailedModal');
+            modal.style.opacity = '0';
+            modal.querySelector('.modal-box').style.transform = 'scale(0.9)';
+            setTimeout(() => modal.style.display = 'none', 300);
+        }
+        function showAdFailedModal() {
+            if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+            const modal = document.getElementById('adFailedModal');
+            modal.style.display = 'flex';
+            setTimeout(() => { modal.style.opacity = '1'; modal.querySelector('.modal-box').style.transform = 'scale(1)'; }, 10);
+        }
+        function closeFailedModal() {
+            if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            const modal = document.getElementById('adFailedModal');
+            modal.style.opacity = '0';
+            modal.querySelector('.modal-box').style.transform = 'scale(0.9)';
+            setTimeout(() => modal.style.display = 'none', 300);
+        }
+
+        async function grantAdReward() {
+            try {
+                let todayStr = new Date().toLocaleDateString('en-US');
+                let newWatchedCount = (lastAdDate === todayStr) ? adsWatchedToday + 1 : 1;
+
+                const userRef = db.collection('users').doc(currentUser.id.toString());
+                
+                await userRef.update({ 
+                    balance_wdc: firebase.firestore.FieldValue.increment(currentAdReward),
+                    ads_watched_today: newWatchedCount,
+                    last_ad_date: todayStr
+                });
+                
+                showRewardSuccess(`+${formatNumber(currentAdReward)} ${currentCoinName} for watching the ad!`);
+
+            } catch (e) { console.log("Failed to add ad reward.", e); }
+        }
+
+        function showRewardSuccess(text) {
+            if(tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            document.getElementById('rewardSuccessText').innerText = text;
+            const modal = document.getElementById('rewardSuccessModal');
+            modal.style.display = 'flex';
+            setTimeout(() => { modal.style.opacity = '1'; modal.querySelector('.modal-box').style.transform = 'scale(1)'; }, 10);
+        }
+        function closeSuccessModal() {
+            if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            const modal = document.getElementById('rewardSuccessModal');
+            modal.style.opacity = '0';
+            modal.querySelector('.modal-box').style.transform = 'scale(0.9)';
+            setTimeout(() => modal.style.display = 'none', 300);
+        }
+    </script>
+</body>
+</html>

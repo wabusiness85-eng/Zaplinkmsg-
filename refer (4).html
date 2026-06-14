@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WhaleDrop - Refer</title>
+    
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg-dark: #070A15;      
+            --bg-card: #151B2B;      
+            --bg-task: #1A2235;
+            --purple-btn: #7C3AED;
+            --text-main: #FFFFFF;
+            --text-muted: #64748B;
+            --success: #10B981;
+            --gem-color: #A855F7;
+            --border-color: rgba(255, 255, 255, 0.05);
+            
+            /* Leaderboard Colors */
+            --gold: #EAB308;
+            --silver: #94A3B8;
+            --bronze: #D97706;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body { background-color: var(--bg-dark); color: var(--text-main); overflow-x: hidden; padding-bottom: 90px; }
+
+        /* --- Loader --- */
+        #page-loader {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 75px; 
+            background-color: var(--bg-dark); z-index: 900; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.3s ease;
+        }
+        .loader-circle-wrap { position: relative; width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
+        .loader-ring {
+            position: absolute; inset: 0; border-radius: 50%;
+            border: 4px solid rgba(124, 58, 237, 0.1); border-top-color: #8B5CF6;
+            animation: spin 1.5s linear infinite;
+        }
+        .loader-gem { font-size: 45px; color: #A855F7; filter: drop-shadow(0 0 15px rgba(168, 85, 247, 0.6)); animation: pulseGem 2s infinite; }
+        .loader-title { font-size: 18px; font-weight: 700; color: #FFF; margin-bottom: 8px; }
+        .loader-sub { font-size: 13px; color: var(--text-muted); }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes pulseGem { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.95); opacity: 0.8; } }
+
+        /* --- Main Content --- */
+        #real-content { padding: 16px; opacity: 0; transition: opacity 0.3s ease; }
+        #real-content.visible { opacity: 1; }
+
+        /* --- Compact Mini Balance Card --- */
+        .mini-balance-card {
+            background: var(--bg-card);
+            border-radius: 16px; padding: 16px;
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px;
+            position: relative; overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+        .mbc-left { display: flex; flex-direction: column; gap: 4px; z-index: 2;}
+        .mbc-title { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+        .mbc-amount { font-size: 32px; font-weight: 800; line-height: 1; color: #FFF; }
+        .mbc-usd { color: var(--success); font-size: 12px; font-weight: 600; margin-top: 2px;}
+        .floating-gem-mini {
+            position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+            font-size: 45px; color: var(--gem-color); opacity: 0.85;
+            filter: drop-shadow(0 0 20px rgba(168, 85, 247, 0.4));
+            animation: float 3s ease-in-out infinite; z-index: 1;
+        }
+        @keyframes float { 0%, 100% { transform: translateY(-50%); } 50% { transform: translateY(-55%); } }
+
+        /* --- Page Header --- */
+        .page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+        .ph-left h2 { font-size: 22px; font-weight: 800; color: #FFF; margin-bottom: 4px;}
+        .ph-left p { font-size: 13px; color: var(--text-muted); font-weight: 500;}
+        .btn-earn-shards { background: rgba(124, 58, 237, 0.15); color: #A78BFA; border: 1px solid rgba(124, 58, 237, 0.3); padding: 8px 14px; border-radius: 12px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; cursor: pointer; transition: 0.2s;}
+        .btn-earn-shards:active { transform: scale(0.95); }
+
+        /* --- Unlimited Earnings Banner --- */
+        .unlimited-banner {
+            background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+            border-radius: 16px; padding: 16px; display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.2);
+        }
+        .ub-info h3 { font-size: 16px; font-weight: 800; color: #FFF; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+        .ub-info p { font-size: 12px; color: rgba(255,255,255,0.9); font-weight: 500; line-height: 1.3; }
+        .ub-icon { font-size: 32px; color: #FFF; opacity: 0.8; }
+
+        /* --- Invite Banner --- */
+        .invite-banner {
+            background: linear-gradient(135deg, #311863, #1E1145); border: 1px solid rgba(124, 58, 237, 0.2);
+            border-radius: 16px; padding: 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+        }
+        .ib-info h3 { font-size: 16px; font-weight: 800; color: #FFF; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;}
+        .ib-info p { font-size: 12px; color: #94A3B8; line-height: 1.3; max-width: 200px;}
+        .ib-icon { font-size: 32px; color: #38BDF8; filter: drop-shadow(0 0 15px rgba(56, 189, 248, 0.4)); }
+
+        /* --- Compact Stats Grid --- */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .stat-card {
+            background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px;
+            padding: 16px; display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden;
+        }
+        .sc-header { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; z-index: 2;}
+        .sc-value { font-size: 24px; font-weight: 800; color: #FFF; z-index: 2;}
+        .sc-value.purple { color: #A78BFA; }
+        .sc-bg-icon { position: absolute; right: -10px; bottom: -10px; font-size: 50px; color: rgba(255,255,255,0.03); z-index: 1;}
+
+        /* --- Compact Link Section --- */
+        .link-section { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 16px; margin-bottom: 24px; }
+        .ls-title { font-size: 14px; font-weight: 700; color: #FFF; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;}
+        .ls-title i { color: #A78BFA; }
+        
+        .link-box-wrapper { margin-bottom: 12px; }
+        .link-label { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; font-weight: 500;}
+        .link-input { width: 100%; background: #0B0E17; border: 1px solid var(--border-color); color: #94A3B8; padding: 12px 14px; border-radius: 10px; font-size: 12px; font-family: monospace; outline: none; margin-bottom: 8px;}
+        .link-hint { font-size: 11px; color: #475569; text-align: center; margin-bottom: 12px; }
+        
+        .action-row { display: flex; gap: 10px; }
+        .btn-action { flex: 1; padding: 12px 0; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px; transition: transform 0.1s; }
+        .btn-action:active { transform: scale(0.96); }
+        .btn-copy { background: var(--purple-btn); color: #FFF; box-shadow: 0 4px 15px rgba(124, 58, 237, 0.3); }
+        .btn-share { background: rgba(255, 255, 255, 0.05); color: #FFF; border: 1px solid var(--border-color); }
+
+        .hiw-inner { background: rgba(124, 58, 237, 0.05); border: 1px solid rgba(124, 58, 237, 0.1); border-radius: 12px; padding: 12px; margin-top: 16px; }
+        .hiw-inner-title { font-size: 12px; font-weight: 700; color: #FFF; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;}
+        .hiw-inner-title i { color: #A78BFA; }
+        .hiw-ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+        .hiw-ul li { display: flex; align-items: flex-start; gap: 8px; font-size: 11px; color: #94A3B8; line-height: 1.4; font-weight: 500;}
+        .hiw-ul li i { color: var(--success); font-size: 12px; margin-top: 2px;}
+
+        /* --- Modern Tabs Leaderboard --- */
+        .leaderboard-section { margin-top: 10px; }
+        .lb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .lb-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; color: #FFF;}
+        .lb-title i { color: var(--gold); }
+        .lb-subtitle { font-size: 11px; color: var(--text-muted); margin-top: 2px; font-weight: 500;}
+        .lb-badge { background: rgba(255, 255, 255, 0.08); padding: 4px 10px; border-radius: 10px; font-size: 10px; font-weight: 600; color: var(--success); display: flex; align-items: center; gap: 6px;}
+        .pulse-dot { width: 6px; height: 6px; background: var(--success); border-radius: 50%; box-shadow: 0 0 8px var(--success); animation: pulseDot 1.5s infinite; }
+        @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.7); opacity: 0.5; } }
+
+        /* Tabs UI */
+        .lb-tabs { display: flex; gap: 6px; margin-bottom: 16px; background: rgba(0,0,0,0.3); padding: 4px; border-radius: 10px; }
+        .lb-tab { flex: 1; text-align: center; font-size: 11px; font-weight: 700; padding: 8px 0; color: var(--text-muted); border-radius: 8px; cursor: pointer; transition: 0.2s; white-space: nowrap;}
+        .lb-tab.active { background: var(--bg-card); color: #FFF; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+
+        .lb-list { display: flex; flex-direction: column; gap: 8px; }
+        .lb-item { background: var(--bg-card); border-radius: 12px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border-color); transition: 0.3s; }
+        .lb-user-info { display: flex; align-items: center; gap: 12px; }
+        .lb-rank { font-size: 14px; font-weight: 800; color: var(--text-muted); width: 20px; text-align: center;}
+        .lb-name { font-size: 14px; font-weight: 700; color: #FFF; }
+        .lb-stats { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; color: #FFF;}
+        .lb-stats i { color: var(--text-muted); font-size: 12px; }
+
+        .lb-item.rank-1 { background: rgba(234, 179, 8, 0.05); border-color: rgba(234, 179, 8, 0.3); }
+        .lb-item.rank-1 .lb-rank { color: var(--gold); font-size: 16px;}
+        .lb-item.rank-2 { background: rgba(148, 163, 184, 0.05); border-color: rgba(148, 163, 184, 0.3); }
+        .lb-item.rank-2 .lb-rank { color: var(--silver); font-size: 16px;}
+        .lb-item.rank-3 { background: rgba(217, 119, 6, 0.05); border-color: rgba(217, 119, 6, 0.3); }
+        .lb-item.rank-3 .lb-rank { color: var(--bronze); font-size: 16px;}
+        .lb-item.is-me { border-color: var(--success); background: rgba(16, 185, 129, 0.05); box-shadow: 0 0 15px rgba(16, 185, 129, 0.1);}
+        .lb-item.is-me .lb-name { color: var(--success); }
+
+        /* --- Fixed Bottom Navigation --- */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 75px;
+            background: #070A15; border-top: 1px solid rgba(255,255,255,0.03);
+            display: flex; justify-content: space-around; align-items: center; padding: 0 10px; z-index: 1000;
+        }
+        .nav-item { color: #475569; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 100%; cursor: pointer; transition: color 0.2s;}
+        .nav-item.active { color: #A855F7; }
+        .nav-item i { font-size: 22px; margin-bottom: 6px; }
+        .nav-item span { font-size: 11px; font-weight: 600; }
+        
+        .nav-play-wrapper { position: relative; width: 64px; height: 100%; display: flex; justify-content: center; cursor: pointer;}
+        .nav-play-btn { 
+            position: absolute; top: -20px; background: linear-gradient(135deg, #F59E0B, #EA580C); 
+            width: 58px; height: 58px; border-radius: 50%; display: flex; justify-content: center; align-items: center; 
+            color: white; font-size: 24px; box-shadow: 0 0 20px rgba(245, 158, 11, 0.3); border: 6px solid #070A15; transition: transform 0.1s;
+        }
+        .nav-play-btn:active { transform: scale(0.92); }
+        .nav-play-text { position: absolute; bottom: 10px; color: #475569; font-size: 11px; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <div id="page-loader">
+        <div class="loader-circle-wrap">
+            <div class="loader-ring"></div>
+            <i class="fa-solid fa-gift loader-gem" style="font-size: 35px;"></i>
+        </div>
+        <div class="loader-title">Loading Referrals</div>
+        <div class="loader-sub">Gathering live stats...</div>
+    </div>
+
+    <div id="real-content">
+        
+        <div class="mini-balance-card">
+            <div class="mbc-left">
+                <div class="mbc-title">YOUR <span class="coin-name">WDC</span></div>
+                <div class="mbc-amount" id="balanceRefer">0</div>
+                <div class="mbc-usd">≈$<span id="usdValueRefer">0.000</span> USDT</div>
+            </div>
+            <i class="fa-solid fa-gem floating-gem-mini"></i>
+        </div>
+
+        <div class="page-header">
+            <div class="ph-left">
+                <h2>Referral</h2>
+                <p>Invite friends, earn <span class="coin-name">WDC</span></p>
+            </div>
+            <div class="btn-earn-shards" onclick="goTo('earn')">
+                <i class="fa-solid fa-bolt"></i> Earn <span class="coin-name">WDC</span>
+            </div>
+        </div>
+
+        <div class="unlimited-banner">
+            <div class="ub-info">
+                <h3><i class="fa-solid fa-infinity"></i> Unlimited Earnings</h3>
+                <p>No limits! The more friends you invite, the more <span class="coin-name">WDC</span> you earn forever.</p>
+            </div>
+            <i class="fa-solid fa-rocket ub-icon"></i>
+        </div>
+
+        <div class="invite-banner">
+            <div class="ib-info">
+                <h3>Invite & Earn 🎁</h3>
+                <p>Get <span class="ref-bonus-text">50</span> <span class="coin-name">WDC</span> per successful referral</p>
+            </div>
+            <i class="fa-regular fa-gem ib-icon"></i>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="sc-header"><i class="fa-solid fa-user-group"></i> Total Referrals</div>
+                <div class="sc-value" id="totalRefsText">0</div>
+                <i class="fa-solid fa-user-group sc-bg-icon"></i>
+            </div>
+            <div class="stat-card">
+                <div class="sc-header"><i class="fa-solid fa-arrow-trend-up"></i> Earned <span class="coin-name">WDC</span></div>
+                <div class="sc-value purple">+<span id="earnedWdcText">0</span></div>
+                <i class="fa-solid fa-gem sc-bg-icon"></i>
+            </div>
+        </div>
+
+        <div class="link-section">
+            <div class="ls-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Your Referral Link</div>
+            
+            <div class="link-box-wrapper">
+                <div class="link-label">Link</div>
+                <input type="text" class="link-input" id="refLinkInput" value="Loading..." readonly>
+            </div>
+            
+            <div class="link-hint">Tap to copy or use buttons below</div>
+            
+            <div class="action-row">
+                <button class="btn-action btn-copy" onclick="copyRefLink()">
+                    <i class="fa-regular fa-copy"></i> Copy
+                </button>
+                <button class="btn-action btn-share" onclick="shareRefLink()">
+                    <i class="fa-solid fa-share-nodes"></i> Share
+                </button>
+            </div>
+
+            <div class="hiw-inner">
+                <div class="hiw-inner-title"><i class="fa-solid fa-wand-magic-sparkles"></i> How it works</div>
+                <ul class="hiw-ul">
+                    <li><i class="fa-solid fa-square-check"></i> Share your referral link with friends</li>
+                    <li><i class="fa-solid fa-square-check"></i> They sign up and join using your link</li>
+                    <li><i class="fa-solid fa-square-check"></i> You earn <span class="ref-bonus-text">50</span> <span class="coin-name">WDC</span> per successful referral</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="leaderboard-section">
+            <div class="lb-header">
+                <div>
+                    <div class="lb-title"><i class="fa-solid fa-trophy"></i> Leaderboard</div>
+                    <div class="lb-subtitle">Top users globally</div>
+                </div>
+                <div class="lb-badge"><div class="pulse-dot"></div> Live</div>
+            </div>
+
+            <div class="lb-tabs">
+                <div class="lb-tab active" onclick="switchLbTab('referrals', this)">Top Referral</div>
+                <div class="lb-tab" onclick="switchLbTab('earners', this)">Top Earners</div>
+                <div class="lb-tab" onclick="switchLbTab('engagement', this)">Top Engagement</div>
+            </div>
+
+            <div class="lb-list" id="leaderboardList">
+                <div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i> Loading Data...
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item" onclick="goTo('index')">
+            <i class="fa-solid fa-border-all"></i><span>Home</span>
+        </div>
+        <div class="nav-item" onclick="goTo('earn')">
+            <i class="fa-solid fa-list-check"></i><span>Earn</span>
+        </div>
+        <div class="nav-play-wrapper" onclick="goTo('play')">
+            <div class="nav-play-btn"><i class="fa-solid fa-gamepad"></i></div>
+            <span class="nav-play-text">Play</span>
+        </div>
+        <div class="nav-item active">
+            <i class="fa-solid fa-gift"></i><span>Refer</span>
+        </div>
+        <div class="nav-item" onclick="goTo('account')">
+            <i class="fa-regular fa-user"></i><span>Account</span>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.setHeaderColor('#070A15'); 
+        tg.setBackgroundColor('#070A15');
+
+        function goTo(pageName) {
+            if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            window.location.href = pageName + '.html';
+        }
+
+        // Add Number Formatter for Leaderboard
+        function formatNumber(num) {
+            if (num >= 1000000000) return (num / 1000000000).toFixed(1).replace(/\.0$/, '') + 'B';
+            if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+            return num;
+        }
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBu9K6UjP5THQg27jlImfahdc8kYjj9v-E",
+            authDomain: "whale-drop.firebaseapp.com",
+            projectId: "whale-drop",
+            storageBucket: "whale-drop.firebasestorage.app",
+            messagingSenderId: "502918699461",
+            appId: "1:502918699461:web:f1b94d5c1ebabd94d653ac"
+        };
+        
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        let currentUser = tg.initDataUnsafe?.user;
+
+        let generatedRefLink = "Loading...";
+        let currentLbTab = 'referrals'; // Default Tab
+        let unsubscribeLeaderboard = null; 
+        
+        let refBonusAmount = 50; 
+        let currentCoinName = "WDC";
+        let exchangeRate = 0.0001;
+        window.cachedUserData = null;
+        
+        // Optimistic UI Cache for Leaderboard
+        let leaderboardCache = {
+            'referrals': '',
+            'earners': '',
+            'engagement': ''
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!currentUser) {
+                document.body.innerHTML = `
+                    <div style="display:flex; height:100vh; align-items:center; justify-content:center; flex-direction:column; padding:20px; text-align:center; background:#070A15;">
+                        <i class="fa-brands fa-telegram" style="font-size:70px; color:#2AABEE; margin-bottom:24px;"></i>
+                        <h2 style="color:#FFF; font-weight:800;">Telegram Only</h2>
+                        <p style="color:#64748B; font-size:14px; margin-top:10px; line-height:1.5;">Please open this app inside Telegram.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // --- Multiple Accounts Device Block ---
+            const localUid = localStorage.getItem('wdc_device_uid');
+            if (localUid && localUid !== currentUser.id.toString()) {
+                document.body.innerHTML = `
+                    <div style="display:flex; height:100vh; align-items:center; justify-content:center; flex-direction:column; padding:20px; text-align:center; background:#070A15;">
+                        <i class="fa-solid fa-ban" style="font-size:60px; color:#EF4444; margin-bottom:20px;"></i>
+                        <h2 style="color:#FFF; font-weight:800;">Device Blocked</h2>
+                        <p style="color:#64748B; font-size:14px; margin-top:10px; line-height:1.5;">Multiple accounts are not allowed on the same device. Your device has been restricted to prevent abuse.</p>
+                    </div>
+                `;
+                return;
+            } else {
+                localStorage.setItem('wdc_device_uid', currentUser.id.toString());
+            }
+
+            generatedRefLink = `https://t.me/WhaleDropWdcnew_Bot/app?startapp=${currentUser.id}`;
+            document.getElementById('refLinkInput').value = generatedRefLink;
+
+            initApp();
+        });
+
+        async function fetchSystemSettings() {
+            try {
+                const sysSnap = await db.collection('settings').doc('system').get();
+                if (sysSnap.exists) {
+                    let sysData = sysSnap.data();
+                    if(sysData.referral_bonus) refBonusAmount = parseInt(sysData.referral_bonus);
+                    if(sysData.coin_name) currentCoinName = sysData.coin_name;
+                    if(sysData.wdc_rate) exchangeRate = parseFloat(sysData.wdc_rate);
+
+                    // Update DOM text dynamically
+                    document.querySelectorAll('.coin-name').forEach(el => el.innerText = currentCoinName);
+                    document.querySelectorAll('.ref-bonus-text').forEach(el => el.innerText = refBonusAmount);
+                    
+                    // Recalculate values if user data is already loaded
+                    if(window.cachedUserData) updateUI(window.cachedUserData);
+                }
+            } catch(e) { console.error("Error fetching settings:", e); }
+        }
+
+        async function initApp() {
+            fetchSystemSettings(); // Fetch dynamic config in background
+            
+            const userRef = db.collection('users').doc(currentUser.id.toString());
+            try {
+                userRef.onSnapshot((doc) => {
+                    if(doc.exists) {
+                        const data = doc.data();
+                        window.cachedUserData = data;
+                        localStorage.setItem('wdc_user_data', JSON.stringify(data)); 
+                        updateUI(data);
+                    }
+                });
+
+                loadLeaderboardData();
+
+                // Fallback to remove loader
+                setTimeout(() => {
+                    const loader = document.getElementById('page-loader');
+                    if(loader && loader.style.display !== 'none') {
+                        loader.style.opacity = '0';
+                        setTimeout(() => {
+                            loader.style.display = 'none';
+                            document.getElementById('real-content').classList.add('visible');
+                        }, 300);
+                    }
+                }, 600);
+
+            } catch (error) {
+                console.error("Error:", error);
+            }
+        }
+
+        function updateUI(data) {
+            let bal = data.balance_wdc || 0;
+            let usd = (bal * exchangeRate).toFixed(3);
+            let refs = data.total_referrals || 0;
+            // DYNAMIC EARNINGS CALCULATION
+            let earnedCoin = refs * refBonusAmount; 
+            
+            document.getElementById('balanceRefer').innerText = formatNumber(bal);
+            document.getElementById('usdValueRefer').innerText = usd;
+            document.getElementById('totalRefsText').innerText = formatNumber(refs);
+            document.getElementById('earnedWdcText').innerText = formatNumber(earnedCoin);
+        }
+
+        // --- Leaderboard Tab Switch Logic (Optimistic UI) ---
+        function switchLbTab(tabName, element) {
+            if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            
+            document.querySelectorAll('.lb-tab').forEach(t => t.classList.remove('active'));
+            element.classList.add('active');
+            currentLbTab = tabName;
+            
+            // Show cached leaderboard instantly if available
+            if (leaderboardCache[tabName]) {
+                document.getElementById('leaderboardList').innerHTML = leaderboardCache[tabName];
+            } else {
+                document.getElementById('leaderboardList').innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px; font-size: 13px;"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading Data...</div>';
+            }
+            
+            loadLeaderboardData();
+        }
+
+        // --- Fetch & Generate Leaderboard (JS SORTING FIX APPLIED) ---
+        function loadLeaderboardData() {
+            if (unsubscribeLeaderboard) unsubscribeLeaderboard(); // Stop previous listeners
+
+            let orderByField = 'total_referrals';
+            let statIcon = '<i class="fa-solid fa-user-group"></i>';
+
+            if (currentLbTab === 'earners') {
+                orderByField = 'balance_wdc';
+                statIcon = '<i class="fa-solid fa-gem"></i>';
+            } else if (currentLbTab === 'engagement') {
+                orderByField = 'total_referrals'; 
+                statIcon = '<i class="fa-solid fa-fire"></i>';
+            }
+
+            // Fetch ALL users and sort in memory to bypass Firebase Missing Field Bug
+            unsubscribeLeaderboard = db.collection('users').onSnapshot((snapshot) => {
+                const lbList = document.getElementById('leaderboardList');
+                let usersArray = [];
+
+                if(snapshot.empty) {
+                    let emptyHtml = '<div style="text-align: center; color: var(--text-muted); font-size: 13px; padding: 20px;">No data available yet.</div>';
+                    lbList.innerHTML = emptyHtml;
+                    leaderboardCache[currentLbTab] = emptyHtml;
+                    return;
+                }
+
+                snapshot.forEach(doc => {
+                    let data = doc.data();
+                    usersArray.push({
+                        id: doc.id,
+                        username: data.username ? data.username : (data.first_name || 'Anonymous User'),
+                        statValue: data[orderByField] || 0 // Default to 0 ensures NO ONE is skipped!
+                    });
+                });
+
+                // Sort users descending based on the selected stat
+                usersArray.sort((a, b) => b.statValue - a.statValue);
+
+                let html = '';
+                let userInTop10 = false;
+                let myRank = "Unranked";
+                let myStatValue = 0;
+
+                // Find current user's actual rank
+                let myIndex = usersArray.findIndex(u => u.id === currentUser.id.toString());
+                if(myIndex !== -1) {
+                    myRank = myIndex + 1;
+                    myStatValue = usersArray[myIndex].statValue;
+                }
+
+                // Render Top 10
+                let top10 = usersArray.slice(0, 10);
+                
+                top10.forEach((u, index) => {
+                    let rank = index + 1;
+                    let displayValue = formatNumber(u.statValue);
+                    let name = u.username;
+                    
+                    if(u.id === currentUser.id.toString()) {
+                        userInTop10 = true;
+                        name = name + " (You)";
+                    }
+
+                    html += generateLeaderboardItemHTML(rank, name, displayValue, statIcon, u.id === currentUser.id.toString());
+                });
+
+                // If user is not in top 10, append them at the bottom correctly
+                if (!userInTop10 && myIndex !== -1) {
+                    let myName = currentUser.username || currentUser.first_name || 'You';
+                    let extraHtml = `
+                        <div style="text-align:center; color: var(--text-muted); font-size: 18px; margin: 4px 0; letter-spacing: 4px; opacity: 0.6;">
+                            <i class="fa-solid fa-ellipsis-vertical"></i>
+                        </div>
+                    `;
+                    extraHtml += generateLeaderboardItemHTML(formatNumber(myRank), myName + " (You)", formatNumber(myStatValue), statIcon, true);
+                    html += extraHtml;
+                }
+
+                lbList.innerHTML = html;
+                
+                // Save Cache
+                leaderboardCache[currentLbTab] = html;
+            });
+        }
+
+        function generateLeaderboardItemHTML(rank, name, statValue, statIcon, isMe) {
+            let rankClass = '';
+            let rankIcon = rank;
+            
+            if (rank === 1) { rankClass = 'rank-1'; rankIcon = '<i class="fa-solid fa-crown"></i>'; }
+            else if (rank === 2) { rankClass = 'rank-2'; rankIcon = '<i class="fa-solid fa-medal"></i>'; }
+            else if (rank === 3) { rankClass = 'rank-3'; rankIcon = '<i class="fa-solid fa-award"></i>'; }
+            else if (typeof rank === 'number' || !isNaN(rank)) { rankIcon = '#' + rank; }
+
+            let meClass = isMe ? 'is-me' : '';
+
+            return `
+                <div class="lb-item ${rankClass} ${meClass}">
+                    <div class="lb-user-info">
+                        <div class="lb-rank">${rankIcon}</div>
+                        <div class="lb-name">${name}</div>
+                    </div>
+                    <div class="lb-stats">${statIcon} ${statValue}</div>
+                </div>
+            `;
+        }
+
+        function copyRefLink() {
+            if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            const input = document.getElementById('refLinkInput');
+            input.select();
+            input.setSelectionRange(0, 99999); 
+            navigator.clipboard.writeText(input.value).then(() => {
+                tg.showAlert("✅ Referral link copied to clipboard!");
+            });
+        }
+
+        function shareRefLink() {
+            if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+            const textToShare = `Join WhaleDrop and start earning ${currentCoinName} today! 🎁`;
+            const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(generatedRefLink)}&text=${encodeURIComponent(textToShare)}`;
+            tg.openTelegramLink(shareUrl);
+        }
+    </script>
+</body>
+</html>

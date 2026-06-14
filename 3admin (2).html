@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhaleDrop - Master Admin Panel PRO</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        :root {
+            /* Ultra Premium Dark Theme Colors */
+            --bg-base: #090e17;      
+            --bg-sidebar: #05080f;      
+            --bg-card: rgba(15, 23, 42, 0.7);
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --secondary: #a855f7;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --info: #0ea5e9;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(99, 102, 241, 0.3);
+            --sidebar-w: 280px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        body { background-color: var(--bg-base); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; background-image: radial-gradient(circle at top right, rgba(99, 102, 241, 0.1), transparent 400px), radial-gradient(circle at bottom left, rgba(168, 85, 247, 0.1), transparent 400px); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px;}
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* Custom Toast Notification */
+        #toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); border: 1px solid var(--border); color: #FFF; padding: 16px 20px; border-radius: 16px; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.5); animation: slideInRight 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; max-width: 350px; }
+        .toast.success i { color: var(--success); }
+        .toast.danger i { color: var(--danger); }
+        .toast.info i { color: var(--info); }
+        .toast.warning i { color: var(--warning); }
+        .toast.fade-out { animation: fadeOutRight 0.3s forwards; }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOutRight { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
+
+        /* Login Screen */
+        #loginScreen {
+            position: fixed; inset: 0; background: #05080f; z-index: 9999; display: flex; justify-content: center; align-items: center;
+            background-image: radial-gradient(circle at center, rgba(99, 102, 241, 0.15), transparent 500px);
+        }
+        .login-box {
+            background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(20px); border: 1px solid var(--border); 
+            padding: 40px; border-radius: 24px; width: 100%; max-width: 420px; text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); position: relative; overflow: hidden;
+        }
+        .login-box::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--primary), var(--secondary)); }
+        .login-box .logo-icon { font-size: 45px; color: var(--primary); margin-bottom: 16px; filter: drop-shadow(0 0 15px rgba(99, 102, 241, 0.6)); animation: pulse 2s infinite;}
+        .login-box h2 { font-size: 24px; font-weight: 800; margin-bottom: 8px; color: #FFF;}
+        .login-box p { color: var(--text-muted); font-size: 13px; margin-bottom: 24px; font-weight: 500; }
+        .login-box input {
+            width: 100%; padding: 16px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border);
+            color: #FFF; border-radius: 14px; margin-bottom: 16px; font-size: 15px; outline: none; transition: 0.3s;
+        }
+        .login-box input:focus { border-color: var(--primary); box-shadow: 0 0 15px rgba(99, 102, 241, 0.2); background: rgba(15, 23, 42, 0.8);}
+        .login-box button {
+            width: 100%; padding: 16px; background: linear-gradient(135deg, var(--primary), var(--secondary)); 
+            color: #FFF; border: none; border-radius: 14px; font-size: 16px; font-weight: 700;
+            cursor: pointer; transition: 0.3s; box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
+        }
+        .login-box button:active { transform: scale(0.97); }
+        @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.95); opacity: 0.8; } }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-w); background: var(--bg-sidebar); border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 100;
+        }
+        .brand {
+            padding: 24px; font-size: 22px; font-weight: 800; color: #FFF;
+            display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border);
+            background: linear-gradient(180deg, rgba(255,255,255,0.02) 0%, transparent 100%);
+        }
+        .brand i { color: var(--primary); font-size: 24px; filter: drop-shadow(0 0 10px rgba(99,102,241,0.5));}
+        .nav-links { flex-grow: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 4px;}
+        .nav-item {
+            display: flex; align-items: center; gap: 14px; padding: 14px 16px;
+            color: var(--text-muted); font-weight: 600; font-size: 14px; border-radius: 14px;
+            cursor: pointer; transition: all 0.2s; border: 1px solid transparent;
+        }
+        .nav-item:hover { background: rgba(255,255,255,0.03); color: #FFF; }
+        .nav-item.active { 
+            background: linear-gradient(90deg, rgba(99,102,241,0.15) 0%, rgba(99,102,241,0.05) 100%); 
+            color: #FFF; border: 1px solid rgba(99,102,241,0.3);
+            box-shadow: inset 4px 0 0 var(--primary);
+        }
+        .nav-item i { font-size: 18px; width: 24px; text-align: center; opacity: 0.9; color: inherit;}
+        .nav-item.active i { color: var(--primary); filter: drop-shadow(0 0 5px rgba(99,102,241,0.5)); }
+        
+        .logout-btn {
+            margin: 20px; padding: 14px; background: rgba(239, 68, 68, 0.05); color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 14px; cursor: pointer;
+            font-weight: 700; display: flex; justify-content: center; align-items: center; gap: 8px; transition: 0.2s;
+        }
+        .logout-btn:hover { background: rgba(239, 68, 68, 0.15); box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);}
+
+        /* Main Content Area */
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; overflow: hidden; position: relative;}
+        
+        /* Topbar */
+        .topbar {
+            height: 76px; background: rgba(9, 14, 23, 0.8); backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; 
+            align-items: center; padding: 0 32px; position: sticky; top: 0; z-index: 50;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 16px;}
+        .mobile-toggle { display: none; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #FFF; width: 40px; height: 40px; border-radius: 10px; cursor: pointer; justify-content: center; align-items: center; transition: 0.2s;}
+        .mobile-toggle:active { transform: scale(0.9); }
+        .topbar-title { font-size: 20px; font-weight: 800; color: #FFF; letter-spacing: -0.5px;}
+        
+        .topbar-right { display: flex; align-items: center; gap: 16px; }
+        .server-time { font-family: monospace; font-size: 13px; font-weight: 700; color: var(--text-muted); background: rgba(0,0,0,0.3); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);}
+        .admin-profile { display: flex; align-items: center; gap: 10px; background: rgba(16, 185, 129, 0.1); padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(16, 185, 129, 0.2);}
+        .admin-profile span { font-weight: 700; font-size: 13px; color: var(--success);}
+        .admin-profile i { color: var(--success); font-size: 14px; filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.5));}
+        
+        /* Body */
+        .content-body { flex-grow: 1; padding: 32px; overflow-y: auto; scroll-behavior: smooth;}
+        
+        /* Views */
+        .view-section { display: none; animation: slideFade 0.4s cubic-bezier(0.16, 1, 0.3, 1);}
+        .view-section.active { display: block; }
+        @keyframes slideFade { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Cards & Grid */
+        .card { background: var(--bg-card); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 20px; padding: 28px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); position: relative; overflow: hidden;}
+        .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--primary), var(--secondary)); opacity: 0; transition: 0.4s ease-in-out;}
+        .card:hover::before { opacity: 1; }
+        .card:hover { border-color: var(--border-glow); }
+        
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.05);}
+        .card-title { font-size: 18px; font-weight: 800; color: #FFF; display: flex; align-items: center; gap: 10px;}
+        
+        .card-title i { font-size: 16px; color: var(--primary); background: rgba(99,102,241,0.1); width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(99,102,241,0.2); display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0;}
+        
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 24px;}
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 24px;}
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px;}
+        .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px;}
+        
+        /* Stat Boxes */
+        .stat-box { background: rgba(0,0,0,0.2); border: 1px solid var(--border); padding: 24px; border-radius: 20px; display: flex; align-items: center; gap: 20px; transition: 0.3s; position: relative; overflow: hidden; backdrop-filter: blur(5px);}
+        .stat-box:hover { background: rgba(255,255,255,0.03); transform: translateY(-4px); border-color: rgba(255,255,255,0.1); box-shadow: 0 10px 20px rgba(0,0,0,0.3);}
+        .stat-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; justify-content: center; align-items: center; font-size: 24px; flex-shrink: 0; box-shadow: 0 4px 15px rgba(0,0,0,0.3);}
+        .stat-icon.primary { background: linear-gradient(135deg, #6366f1, #4f46e5); color: #FFF; }
+        .stat-icon.success { background: linear-gradient(135deg, #10b981, #059669); color: #FFF; }
+        .stat-icon.warning { background: linear-gradient(135deg, #f59e0b, #d97706); color: #FFF; }
+        .stat-icon.danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #FFF; }
+        .stat-icon.info { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #FFF; }
+        .stat-info h4 { font-size: 12px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 1px;}
+        .stat-info div { font-size: 28px; font-weight: 800; color: #FFF; line-height: 1; text-shadow: 0 2px 10px rgba(0,0,0,0.5);}
+
+        /* Forms & Inputs */
+        .input-group { margin-bottom: 20px; width: 100%;}
+        .input-group label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px;}
+        .ai-badge { background: linear-gradient(90deg, #a855f7, #6366f1); color: #FFF; font-size: 9px; padding: 2px 6px; border-radius: 6px; font-weight: 800; letter-spacing: 0.5px;}
+        
+        .input-group input:not([type="file"]), .input-group select, .input-group textarea {
+            width: 100%; padding: 14px 16px; background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+            color: #FFF; border-radius: 12px; font-size: 14px; outline: none; transition: 0.2s;
+            font-family: inherit;
+        }
+        .input-group input:focus, .input-group select:focus, .input-group textarea:focus { border-color: var(--primary); background: rgba(15,23,42,0.8); box-shadow: 0 0 0 3px rgba(99,102,241,0.2);}
+        
+        /* Image Upload Wrapper */
+        .upload-wrapper { display: flex; gap: 10px; align-items: center; width: 100%;}
+        .upload-wrapper input[type="text"] { flex-grow: 1; }
+        .btn-upload { background: rgba(168, 85, 247, 0.1); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); padding: 0 20px; height: 48px; border-radius: 12px; cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 18px; transition: 0.2s; flex-shrink: 0;}
+        .btn-upload:hover { background: rgba(168, 85, 247, 0.2); box-shadow: 0 0 15px rgba(168, 85, 247, 0.3);}
+        .btn-upload:active { transform: scale(0.95); }
+
+        .btn { padding: 12px 24px; border: none; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px;}
+        .btn i { font-size: 14px; }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: #FFF; box-shadow: 0 4px 15px rgba(99,102,241,0.4);}
+        .btn-primary:hover { filter: brightness(1.1); }
+        .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #FFF; box-shadow: 0 4px 15px rgba(16,185,129,0.3);}
+        .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #FFF; box-shadow: 0 4px 15px rgba(239,68,68,0.3);}
+        .btn-warning { background: linear-gradient(135deg, #f59e0b, #d97706); color: #FFF; box-shadow: 0 4px 15px rgba(245,158,11,0.3);}
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: #FFF; }
+        .btn-outline:hover { background: rgba(255,255,255,0.05); }
+
+        /* Tables */
+        .table-container { overflow-x: auto; background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+        th, td { padding: 16px 20px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px;}
+        th { background: rgba(255,255,255,0.02); color: var(--text-muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;}
+        td { color: #FFF; font-weight: 500;}
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(255,255,255,0.03); }
+        
+        /* Badges */
+        .badge { padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 4px;}
+        .badge.pending { background: rgba(245, 158, 11, 0.1); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.2);}
+        .badge.approved { background: rgba(16, 185, 129, 0.1); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.2);}
+        .badge.rejected { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2);}
+        .badge.dark { background: rgba(255, 255, 255, 0.05); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.1);}
+
+        /* Action Buttons in Table */
+        .action-btns { display: flex; gap: 8px;}
+        .action-btns button { padding: 8px 12px; font-size: 13px; border-radius: 8px; box-shadow: none;}
+
+        /* Copy Button Styles */
+        .copy-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px; transition: 0.2s; display: flex; align-items: center; justify-content: center; padding: 4px; border-radius: 6px;}
+        .copy-btn:hover { color: var(--primary); background: rgba(99, 102, 241, 0.1); }
+        .copy-btn:active { transform: scale(0.9); }
+
+        /* Search Bar */
+        .search-wrapper { display: flex; gap: 12px; margin-bottom: 24px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 16px; border: 1px solid var(--border);}
+        .search-wrapper input { flex-grow: 1; padding: 12px 16px; border-radius: 10px; border: none; background: transparent; color: #FFF; font-size: 15px; outline: none; }
+        
+        /* Progress & Limit bars */
+        .progress-wrap { width: 100px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin-top: 6px;}
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: 4px; box-shadow: 0 0 10px rgba(99,102,241,0.5); transition: width 0.3s ease;}
+
+        /* System Health */
+        .health-grid { display: flex; gap: 20px; padding: 20px; background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border); margin-top: 20px;}
+        .health-item { flex: 1; text-align: center; }
+        .h-val { font-size: 20px; font-weight: 800; color: var(--success); margin-bottom: 4px; text-shadow: 0 0 10px rgba(16,185,129,0.4);}
+        .h-lbl { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;}
+
+        /* TX Hash Approval Modal */
+        #approvalModal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px);
+            z-index: 10000; display: none; justify-content: center; align-items: center;
+        }
+        .approval-box {
+            background: var(--bg-card); border: 1px solid var(--border);
+            padding: 30px; border-radius: 24px; width: 100%; max-width: 400px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+        }
+        .approval-box h3 { color: #FFF; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .approval-btns { display: flex; gap: 10px; margin-top: 20px; }
+        .approval-btns button { flex: 1; padding: 14px; font-size: 15px;}
+
+        @media (max-width: 1024px) {
+            .grid-4, .grid-5 { grid-template-columns: repeat(2, 1fr); }
+            .grid-3 { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: -300px; height: 100%; box-shadow: 20px 0 50px rgba(0,0,0,0.5);}
+            .sidebar.open { left: 0; }
+            .mobile-toggle { display: flex; }
+            .topbar { padding: 0 20px; }
+            .content-body { padding: 20px; }
+            .grid-2, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+            .search-wrapper { flex-direction: column; background: transparent; border: none; padding: 0;}
+            .search-wrapper input { background: rgba(0,0,0,0.4); border: 1px solid var(--border);}
+            .health-grid { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="toast-container"></div>
+
+    <div id="approvalModal">
+        <div class="approval-box">
+            <h3><i class="fa-solid fa-money-check-dollar" style="color:var(--success);"></i> Authorize Payout</h3>
+            
+            <div class="input-group">
+                <label>Payment Network (e.g. Polygon, BEP20)</label>
+                <input type="text" id="approveNetwork" placeholder="Enter network name...">
+            </div>
+            <div class="input-group" style="margin-bottom: 10px;">
+                <label>Transaction Hash (TX Hash)</label>
+                <input type="text" id="approveTxHash" placeholder="Paste TX Hash here...">
+            </div>
+            
+            <div class="approval-btns">
+                <button class="btn btn-outline" onclick="closeApprovalModal()">Cancel</button>
+                <button class="btn btn-success" id="btnConfirmApproval" onclick="submitApproval()"><i class="fa-solid fa-check-double"></i> Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginScreen">
+        <div class="login-box">
+            <i class="fa-solid fa-fingerprint logo-icon"></i>
+            <h2>System Authentication</h2>
+            <p>High-Security Encrypted Portal</p>
+            <input type="email" id="adminEmail" placeholder="Admin Email Address">
+            <input type="password" id="adminPassword" placeholder="Secure Master Password">
+            <button onclick="loginAdmin()">Initialize Access <i class="fa-solid fa-arrow-right"></i></button>
+            <div id="loginError" style="color: var(--danger); font-size: 13px; margin-top: 16px; display: none; font-weight: 600;"><i class="fa-solid fa-shield-halved"></i> Access Denied. Invalid Identity.</div>
+        </div>
+    </div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="brand"><i class="fa-solid fa-shield-cat"></i> WhaleDrop <span style="font-size: 10px; color: var(--primary); border: 1px solid var(--primary); padding: 2px 6px; border-radius: 6px; margin-left: 6px;">PRO</span></div>
+        <div class="nav-links">
+            <div class="nav-item active" onclick="switchView('dashboard')"><i class="fa-solid fa-chart-pie"></i> Dashboard</div>
+            <div class="nav-item" onclick="switchView('users')"><i class="fa-solid fa-users-gear"></i> User Database</div>
+            <div class="nav-item" onclick="switchView('tasks')"><i class="fa-solid fa-list-check"></i> Task AI Manager</div>
+            <div class="nav-item" onclick="switchView('withdrawals')"><i class="fa-solid fa-money-bill-transfer"></i> Payouts & Finance</div>
+            <div class="nav-item" onclick="switchView('withdraw-methods')"><i class="fa-solid fa-building-columns"></i> Payment Gateways</div>
+            <div class="nav-item" onclick="switchView('games')"><i class="fa-solid fa-gamepad"></i> Game Algorithms</div>
+            <div class="nav-item" onclick="switchView('settings')"><i class="fa-solid fa-sliders"></i> Master Config</div>
+            <div class="nav-item" onclick="switchView('broadcast')"><i class="fa-solid fa-bullhorn"></i> Push Broadcast</div>
+            <div class="nav-item" onclick="switchView('welcome')"><i class="fa-solid fa-robot"></i> Bot Automation</div>
+        </div>
+        <button class="logout-btn" onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i> Terminate Session</button>
+    </div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <div class="topbar-left">
+                <button class="mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('open')">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div class="topbar-title" id="topbarTitle">System Dashboard</div>
+            </div>
+            <div class="topbar-right">
+                <div class="server-time" id="serverClock">00:00:00</div>
+                <div class="admin-profile">
+                    <i class="fa-solid fa-shield-check"></i>
+                    <span>AES-256 Secured</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="content-body">
+            
+            <div id="view-dashboard" class="view-section active">
+                <div class="grid-5">
+                    <div class="stat-box">
+                        <div class="stat-icon primary"><i class="fa-solid fa-users"></i></div>
+                        <div class="stat-info"><h4>Total Users</h4><div id="dashUsers">0</div></div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon info"><i class="fa-solid fa-hand-pointer"></i></div>
+                        <div class="stat-info"><h4>Total Ads Clicks</h4><div id="dashAds">0</div></div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon warning"><i class="fa-solid fa-sack-dollar"></i></div>
+                        <div class="stat-info"><h4>Total Earnings</h4><div id="dashEarnings">0</div></div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon success"><i class="fa-solid fa-money-bill-trend-up"></i></div>
+                        <div class="stat-info"><h4>Total Withdrawn</h4><div id="dashWithdrawn">0</div></div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon danger"><i class="fa-solid fa-user-check"></i></div>
+                        <div class="stat-info"><h4>Paid Users</h4><div id="dashPaidUsers">0</div></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-microchip"></i> System Core Diagnostics</div>
+                    </div>
+                    <div class="health-grid">
+                        <div class="health-item">
+                            <div class="h-val">99.9%</div>
+                            <div class="h-lbl">Database Uptime</div>
+                        </div>
+                        <div class="health-item">
+                            <div class="h-val">Secured</div>
+                            <div class="h-lbl">API Encryption</div>
+                        </div>
+                        <div class="health-item">
+                            <div class="h-val" style="color: var(--info);">Active</div>
+                            <div class="h-lbl">AI Image Cloud</div>
+                        </div>
+                        <div class="health-item">
+                            <div class="h-val" style="color: var(--warning);">Optimal</div>
+                            <div class="h-lbl">Server Load</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-users" class="view-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-users-gear"></i> User Database</div>
+                        <div style="display: flex; gap: 10px;">
+                            <div class="badge dark">DB Users: <span id="userCountTxt" style="color:var(--success); margin-left: 4px; font-size: 12px;">0</span></div>
+                            <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;" onclick="exportUsersCSV()"><i class="fa-solid fa-download"></i> Export CSV</button>
+                        </div>
+                    </div>
+                    
+                    <div class="search-wrapper">
+                        <input type="text" id="searchUserInput" placeholder="🔍 Deep Search by Telegram ID or Username...">
+                        <button class="btn btn-primary" onclick="searchUser()"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+                        <button class="btn btn-warning" onclick="loadUsers()"><i class="fa-solid fa-rotate-right"></i> Reset</button>
+                    </div>
+
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Telegram Identity</th>
+                                    <th>Wallet Balance</th>
+                                    <th>Network (Refs)</th>
+                                    <th>Tasks Done</th>
+                                    <th>Status</th>
+                                    <th>Access Control</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usersTableBody">
+                                <tr><td colspan="6" style="text-align: center; padding: 30px;">Initializing secure connection...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-tasks" class="view-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-folder-plus"></i> Deploy New Task</div>
+                    </div>
+                    <div class="grid-3">
+                        <div class="input-group">
+                            <label>Task Title</label>
+                            <input type="text" id="taskTitle" placeholder="e.g. Join our Telegram Channel">
+                        </div>
+                        <div class="input-group">
+                            <label>Reward Amount</label>
+                            <input type="number" id="taskReward" placeholder="e.g. 100">
+                        </div>
+                        <div class="input-group">
+                            <label>Task Category</label>
+                            <select id="taskPlatform">
+                                <option value="telegram">Telegram</option>
+                                <option value="twitter">X (Twitter)</option>
+                                <option value="youtube">YouTube</option>
+                                <option value="facebook">Facebook</option>
+                                <option value="tiktok">TikTok</option>
+                                <option value="instagram">Instagram</option>
+                                <option value="discord">Discord</option>
+                                <option value="whatsapp">WhatsApp</option>
+                                <option value="others">Custom Web Link</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid-4">
+                        <div class="input-group">
+                            <label>Verification Time (Sec)</label>
+                            <input type="number" id="taskWaitTime" placeholder="e.g. 10">
+                        </div>
+                        <div class="input-group">
+                            <label>Participation Limit</label>
+                            <input type="number" id="taskLimit" placeholder="0 = Unlimited">
+                        </div>
+                        <div class="input-group">
+                            <label>Task Frequency</label>
+                            <select id="taskRepeat">
+                                <option value="false">One-Time Task</option>
+                                <option value="true">Daily (Repeatable)</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Target URL / Deep Link</label>
+                            <input type="text" id="taskLink" placeholder="https://...">
+                        </div>
+                    </div>
+
+                    <div class="input-group" style="background: rgba(0,0,0,0.2); padding: 16px; border-radius: 16px; border: 1px dashed var(--border);">
+                        <label>Task Custom Icon <span class="ai-badge"><i class="fa-solid fa-cloud-arrow-up"></i> AI Cloud Convert</span></label>
+                        <div class="upload-wrapper">
+                            <input type="text" id="taskIconUrl" placeholder="Paste image link or upload a file directly...">
+                            <input type="file" id="taskIconFile" accept="image/*" style="display:none;" onchange="handleImageUpload(this, 'taskIconUrl')">
+                            <button class="btn-upload" onclick="document.getElementById('taskIconFile').click()" title="Upload Image"><i class="fa-solid fa-image"></i></button>
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;"><i class="fa-solid fa-circle-info"></i> Uploaded images are securely converted to high-speed CDN links via ImgBB Algorithm.</div>
+                    </div>
+
+                    <button class="btn btn-primary" onclick="createTask()"><i class="fa-solid fa-rocket"></i> Publish Task to Network</button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-list-ul"></i> Active Network Tasks</div>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Task Blueprint</th>
+                                    <th>Category</th>
+                                    <th>Security Time</th>
+                                    <th>Completion Load</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tasksTableBody">
+                                <tr><td colspan="5" style="text-align: center;">Scanning active tasks...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-withdrawals" class="view-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-money-check-dollar"></i> Financial Payout Queue</div>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Beneficiary Data</th>
+                                    <th>Payment Node</th>
+                                    <th>Amount & Destination</th>
+                                    <th>Network Status</th>
+                                    <th>Authorization</th>
+                                </tr>
+                            </thead>
+                            <tbody id="withdrawTableBody">
+                                <tr><td colspan="5" style="text-align: center;">Retrieving financial ledger...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-withdraw-methods" class="view-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-wallet"></i> Deploy New Gateway</div>
+                    </div>
+                    <div class="grid-3">
+                        <div class="input-group">
+                            <label>Gateway Name</label>
+                            <input type="text" id="wmName" placeholder="e.g. Binance Pay, bKash, USDT">
+                        </div>
+                        <div class="input-group">
+                            <label>UI Theme / Type</label>
+                            <select id="wmType">
+                                <option value="custom">Standard / Custom</option>
+                                <option value="bep20">Crypto BEP20 (Tether Theme)</option>
+                                <option value="cb">CryptoBot Theme</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Processing Algorithm</label>
+                            <select id="wmPayout">
+                                <option value="manual">Manual Verification</option>
+                                <option value="auto">Smart Contract Auto</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid-3">
+                        <div class="input-group">
+                            <label>Minimum Threshold</label>
+                            <input type="number" step="0.01" id="wmMin" placeholder="e.g. 300">
+                        </div>
+                        <div class="input-group">
+                            <label>Network Fee / Gas</label>
+                            <input type="number" step="0.01" id="wmFee" placeholder="0 if free">
+                        </div>
+                        <div class="input-group">
+                            <label>Data Requirement</label>
+                            <select id="wmReqInput">
+                                <option value="yes">Mandatory (Wallet/Email)</option>
+                                <option value="no">Skip (Direct URL)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="grid-2">
+                        <div class="input-group" id="wmInputFields">
+                            <label>Security Input Label</label>
+                            <input type="text" id="wmInputTitle" placeholder="e.g. Enter your Binance ID or Wallet Address">
+                        </div>
+                        <div class="input-group">
+                            <label>Custom Gateway Icon <span class="ai-badge">AI Image</span></label>
+                            <div class="upload-wrapper">
+                                <input type="text" id="wmIconUrl" placeholder="Optional image link...">
+                                <input type="file" id="wmIconFile" accept="image/*" style="display:none;" onchange="handleImageUpload(this, 'wmIconUrl')">
+                                <button class="btn-upload" onclick="document.getElementById('wmIconFile').click()" title="Upload Image"><i class="fa-solid fa-image"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary" onclick="createWithdrawMethod()"><i class="fa-solid fa-server"></i> Mount Gateway</button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-layer-group"></i> Active Payment Nodes</div>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Gateway Identity</th>
+                                    <th>Theme Type</th>
+                                    <th>Threshold Limit</th>
+                                    <th>Processing Protocol</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wmTableBody">
+                                <tr><td colspan="5" style="text-align: center;">Mapping active nodes...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-games" class="view-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-dice"></i> Algorithmic Game Logic</div>
+                    </div>
+                    
+                    <div style="background: rgba(0,0,0,0.3); padding: 24px; border-radius: 20px; margin-bottom: 24px; border: 1px solid var(--border);">
+                        <h4 style="color: var(--secondary); margin-bottom: 20px; font-size: 16px; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-gift"></i> LuckyChest Matrix</h4>
+                        <div class="grid-2">
+                            <div class="input-group">
+                                <label>Chest Decryption Cost</label>
+                                <input type="number" id="setChestCost" placeholder="e.g. 50">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="background: rgba(0,0,0,0.3); padding: 24px; border-radius: 20px; border: 1px solid var(--border); margin-bottom: 24px;">
+                        <h4 style="color: var(--primary); margin-bottom: 20px; font-size: 16px; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-border-all"></i> Tic-Tac-Toe Smart Contract</h4>
+                        <div class="grid-3">
+                            <div class="input-group">
+                                <label>Daily Execution Limit</label>
+                                <input type="number" id="setTttLimit" placeholder="e.g. 6">
+                            </div>
+                            <div class="input-group">
+                                <label>Protocol Entry Cost</label>
+                                <input type="number" id="setTttCost" placeholder="e.g. 100">
+                            </div>
+                            <div class="input-group">
+                                <label>Victory Payout (Profit)</label>
+                                <input type="number" id="setTttWin" placeholder="e.g. 200">
+                            </div>
+                        </div>
+                        <div class="grid-2">
+                            <div class="input-group">
+                                <label>Draw Payout (Break Even)</label>
+                                <input type="number" id="setTttDraw" placeholder="e.g. 100">
+                            </div>
+                            <div class="input-group">
+                                <label>Defeat Payout (Loss Mitigation)</label>
+                                <input type="number" id="setTttLose" placeholder="e.g. 50">
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveGameSettings()"><i class="fa-solid fa-microchip"></i> Compile Game Data</button>
+                </div>
+            </div>
+
+            <div id="view-settings" class="view-section">
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-header"><div class="card-title"><i class="fa-solid fa-rectangle-ad"></i> Monetag Ad Network</div></div>
+                        <div class="input-group">
+                            <label>Direct Link Zone Hash (Monetag ID)</label>
+                            <input type="text" id="setAdZone" placeholder="e.g. 9693168">
+                        </div>
+                        <div class="input-group">
+                            <label>Reward Per Ad View</label>
+                            <input type="number" id="setAdReward" placeholder="e.g. 50">
+                        </div>
+                        <div class="input-group">
+                            <label>Daily Ads Limit Per User</label>
+                            <input type="number" id="setAdLimit" placeholder="e.g. 5">
+                        </div>
+                        <button class="btn btn-primary" style="width: 100%;" onclick="saveAdSettings()">Synchronize Ads</button>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><div class="card-title"><i class="fa-solid fa-coins"></i> Core System Config</div></div>
+                        <div class="input-group">
+                            <label>Ecosystem Token Name</label>
+                            <input type="text" id="setCoinName" placeholder="e.g. WDC or Points">
+                        </div>
+                        <div class="input-group">
+                            <label>WDC to USDT Rate</label>
+                            <input type="number" step="0.00001" id="setWdcRate" placeholder="e.g. 0.0001">
+                        </div>
+                        <div class="input-group">
+                            <label>Referral Network Bonus</label>
+                            <input type="number" id="setRefBonus" placeholder="e.g. 50">
+                        </div>
+                        <div class="input-group">
+                            <label>Minimum Withdraw Amount</label>
+                            <input type="number" id="setMinWithdraw" placeholder="e.g. 300">
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>Payment Proof Channel ID</label>
+                            <input type="text" id="setProofChannel" placeholder="e.g. @mychannel or -1001234567">
+                        </div>
+
+                        <div class="input-group">
+                            <label>Bot API Cipher Token</label>
+                            <input type="password" id="setBotToken" placeholder="123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11">
+                        </div>
+                        <button class="btn btn-primary" style="width: 100%;" onclick="saveSystemSettings()">Flash Firmware</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-broadcast" class="view-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-satellite-dish"></i> Global Push Broadcast (Smart Mode)</div>
+                    </div>
+                    
+                    <div id="bcProgressContainer" style="display: none; background: rgba(0,0,0,0.3); padding: 20px; border-radius: 16px; border: 1px solid var(--border); margin-bottom: 24px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+                            <span style="font-weight: 700; color: var(--info); font-size: 14px;" id="bcStatusText">Broadcasting... DO NOT CLOSE THIS TAB!</span>
+                            <span style="font-weight: 800; font-size: 14px; color: #FFF;" id="bcProgressText">0 / 0 Sent</span>
+                        </div>
+                        <div class="progress-wrap" style="width: 100%; height: 12px; background: rgba(255,255,255,0.05);">
+                            <div class="progress-fill" id="bcProgressBar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid-3">
+                        <div class="input-group">
+                            <label>Broadcast Title</label>
+                            <input type="text" id="bcTitle" placeholder="e.g. Big Update!">
+                        </div>
+                        <div class="input-group">
+                            <label>Prefix Icon / Emoji</label>
+                            <input type="text" id="bcIcon" placeholder="e.g. 🚀">
+                        </div>
+                        <div class="input-group">
+                            <label>Target UID (Blank = All Users)</label>
+                            <input type="text" id="bcTarget" placeholder="e.g. 123456789">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Payload Content (HTML Supported)</label>
+                        <textarea id="bcMessage" rows="5" placeholder="Write the encrypted body of your message here..."></textarea>
+                    </div>
+
+                    <div class="input-group" style="background: rgba(0,0,0,0.2); padding: 16px; border-radius: 16px; border: 1px dashed var(--border);">
+                        <label>Attach Image Banner <span class="ai-badge"><i class="fa-solid fa-microchip"></i> AI CDN Convert</span></label>
+                        <div class="upload-wrapper">
+                            <input type="text" id="bcImageUrl" placeholder="Paste image link or upload a file directly...">
+                            <input type="file" id="bcImageFile" accept="image/*" style="display:none;" onchange="handleImageUpload(this, 'bcImageUrl')">
+                            <button class="btn-upload" onclick="document.getElementById('bcImageFile').click()" title="Upload Image"><i class="fa-solid fa-image"></i></button>
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">If provided, message will be sent as an interactive Photo Message.</div>
+                    </div>
+
+                    <div class="grid-2" style="background: rgba(0,0,0,0.2); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 24px;">
+                        <div class="input-group" style="margin-bottom: 0;">
+                            <label>Inline Action Button Text</label>
+                            <input type="text" id="bcBtnText" placeholder="e.g. Open Web3 App">
+                        </div>
+                        <div class="input-group" style="margin-bottom: 0;">
+                            <label>Action Button URL</label>
+                            <input type="text" id="bcBtnUrl" placeholder="https://t.me/...">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 12px;">
+                        <button class="btn btn-primary" id="btnSendBc" onclick="sendBroadcast()" style="flex: 1; font-size: 16px; padding: 16px;"><i class="fa-solid fa-rss"></i> Transmit Broadcast</button>
+                        <button class="btn btn-outline" onclick="clearBroadcastHistory()" style="padding: 16px; color: var(--danger); border-color: rgba(239, 68, 68, 0.3);" title="Clear Cache to Resend Everyone"><i class="fa-solid fa-trash-can"></i> Clear Sent History</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-welcome" class="view-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title"><i class="fa-solid fa-robot"></i> Bot Automated Response</div>
+                    </div>
+                    <div style="margin-bottom: 20px; color: var(--text-muted); font-size: 14px; background: rgba(0,0,0,0.2); padding: 16px; border-radius: 12px; border: 1px solid var(--border);">
+                        <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i> This automated sequence is executed when new users connect to your Telegram Bot. HTML formatting enabled.
+                    </div>
+                    <div class="input-group">
+                        <label>Initial Greeting Script</label>
+                        <textarea id="welcomeText" rows="6" placeholder="Welcome to WhaleDrop! Click the 'Play' button below to start earning..."></textarea>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveWelcomeMessage()"><i class="fa-solid fa-microchip"></i> Save Automated Protocol</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ImgBB API Key provided by User
+        const IMGBB_API_KEY = "8847ef5d8f3809a1c56a880ed7ae3541";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBu9K6UjP5THQg27jlImfahdc8kYjj9v-E",
+            authDomain: "whale-drop.firebaseapp.com",
+            projectId: "whale-drop",
+            storageBucket: "whale-drop.firebasestorage.app",
+            messagingSenderId: "502918699461",
+            appId: "1:502918699461:web:f1b94d5c1ebabd94d653ac"
+        };
+        
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let globalWdcRate = 0.0001;
+        let globalCoinName = 'WDC';
+        let currentApproval = {};
+        let isBroadcasting = false; // Flag to check if broadcast is running
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            
+            let icon = 'fa-circle-check';
+            if(type === 'danger') icon = 'fa-circle-exclamation';
+            if(type === 'info') icon = 'fa-info-circle';
+            if(type === 'warning') icon = 'fa-triangle-exclamation';
+            
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${msg}</span>`;
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add('fade-out');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('serverClock').innerText = now.toLocaleTimeString('en-US', { hour12: false }) + " UTC";
+        }, 1000);
+
+        auth.onAuthStateStateChanged = function(user) {
+            if (user) {
+                document.getElementById('loginScreen').style.display = 'none';
+                initAdmin();
+                showToast("Authentication Successful. System Access Granted.", "success");
+            } else {
+                document.getElementById('loginScreen').style.display = 'flex';
+            }
+        };
+
+        auth.onAuthStateChanged(auth.onAuthStateStateChanged);
+
+        function loginAdmin() {
+            const email = document.getElementById('adminEmail').value;
+            const pass = document.getElementById('adminPassword').value;
+            const btn = document.querySelector('.login-box button');
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Decrypting...`;
+            
+            auth.signInWithEmailAndPassword(email, pass).catch(err => {
+                document.getElementById('loginError').style.display = 'block';
+                btn.innerHTML = `Initialize Access <i class="fa-solid fa-arrow-right"></i>`;
+                showToast("Identity Verification Failed.", "danger");
+            });
+        }
+
+        function logoutAdmin() { auth.signOut(); showToast("Session Terminated.", "info"); }
+
+        function switchView(viewName) {
+            document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById('view-' + viewName).classList.add('active');
+            event.currentTarget.classList.add('active');
+            
+            const titles = {
+                'dashboard': 'System Dashboard', 'users': 'User Database Matrix', 'tasks': 'Task AI Manager', 
+                'withdrawals': 'Financial Payouts', 'withdraw-methods': 'Payment Gateways',
+                'games': 'Game Algorithms', 'settings': 'Master Configuration', 
+                'broadcast': 'Global Push Broadcast', 'welcome': 'Bot Automation'
+            };
+            document.getElementById('topbarTitle').innerText = titles[viewName];
+            
+            if(window.innerWidth <= 768) { document.getElementById('sidebar').classList.remove('open'); }
+        }
+
+        function initAdmin() {
+            loadDashboardData();
+            loadUsers();
+            loadTasks();
+            loadWithdrawals();
+            loadWithdrawMethods();
+            loadAllSettings();
+        }
+
+        async function handleImageUpload(inputElement, targetInputId) {
+            if(!inputElement.files || !inputElement.files[0]) return;
+            const file = inputElement.files[0];
+            
+            showToast("AI Vision: Extracting image data...", "info");
+            const btn = inputElement.nextElementSibling;
+            const originalHtml = btn.innerHTML;
+            
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append("image", file);
+
+            try {
+                const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById(targetInputId).value = data.data.url;
+                    showToast("Image processed and mapped to Cloud CDN successfully!", "success");
+                } else {
+                    showToast("Cloud processing failed: " + data.error.message, "danger");
+                }
+            } catch (error) {
+                console.error(error);
+                showToast("Network encryption error during image upload.", "danger");
+            }
+
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+            inputElement.value = ''; 
+        }
+
+        function exportUsersCSV() {
+            showToast("Generating Encrypted CSV File...", "info");
+            db.collection('users').get().then(snap => {
+                let csvContent = "data:text/csv;charset=utf-8,";
+                csvContent += "Telegram ID,Username,First Name,Balance WDC,Total Referrals,Banned Status\n";
+                
+                snap.forEach(doc => {
+                    const u = doc.data();
+                    let row = `${doc.id},${u.username || 'None'},${u.first_name || 'None'},${u.balance_wdc || 0},${u.total_referrals || 0},${u.isBanned ? 'Yes' : 'No'}`;
+                    csvContent += row + "\n";
+                });
+                
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "WhaleDrop_Users_Export.csv");
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                showToast("Data export complete.", "success");
+            });
+        }
+
+        function loadDashboardData() {
+            db.collection('users').onSnapshot(snap => {
+                document.getElementById('dashUsers').innerText = snap.size;
+                document.getElementById('userCountTxt').innerText = snap.size;
+                
+                let totalAds = 0;
+                let totalEarnings = 0;
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    if(data.withdraw_ads_watched) totalAds += data.withdraw_ads_watched;
+                    if(data.ads_watched_today) totalAds += data.ads_watched_today;
+                    if(data.balance_wdc) totalEarnings += data.balance_wdc;
+                });
+                document.getElementById('dashAds').innerText = totalAds.toLocaleString();
+                
+                db.collection('withdraw_requests').where('status', '==', 'Approved').get().then(wdSnap => {
+                    let totalPaid = 0;
+                    wdSnap.forEach(d => totalPaid += d.data().amount);
+                    let finalEarnings = totalEarnings + totalPaid;
+                    document.getElementById('dashEarnings').innerText = finalEarnings.toLocaleString();
+                });
+            });
+
+            db.collection('withdraw_requests').onSnapshot(snap => {
+                let totalPaid = 0;
+                let paidUsersSet = new Set();
+                
+                snap.forEach(doc => {
+                    const w = doc.data();
+                    if (w.status === 'Approved') {
+                        totalPaid += w.amount;
+                        paidUsersSet.add(w.userId);
+                    }
+                });
+                
+                document.getElementById('dashWithdrawn').innerText = totalPaid.toLocaleString();
+                document.getElementById('dashPaidUsers').innerText = paidUsersSet.size;
+            });
+        }
+
+        function loadUsers() {
+            db.collection('users').limit(100).get().then(snap => renderUsersTable(snap));
+        }
+
+        function searchUser() {
+            const val = document.getElementById('searchUserInput').value.trim();
+            if(!val) return loadUsers();
+
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px;"><i class="fa-solid fa-spinner fa-spin"></i> Searching Neural Net...</td></tr>';
+
+            db.collection('users').doc(val).get().then(doc => {
+                if(doc.exists) {
+                    renderUsersTable([doc]);
+                } else {
+                    db.collection('users').where('username', '==', val).get().then(snap => renderUsersTable(snap));
+                }
+            });
+        }
+
+        function renderUsersTable(docs) {
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = '';
+            if(docs.length === 0 || (docs.empty && docs.empty === true)) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">No matching entity found in database.</td></tr>';
+                return;
+            }
+            
+            docs.forEach(doc => {
+                const u = doc.data ? doc.data() : doc.data;
+                const id = doc.id;
+                const isBanned = u.isBanned === true;
+                const banClass = isBanned ? 'badge rejected' : 'badge approved';
+                const banTxt = isBanned ? 'Restricted' : 'Authorized';
+                const compTasks = u.completedTasks ? u.completedTasks.length : 0;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <div style="width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg, rgba(99,102,241,0.2), rgba(168,85,247,0.2)); color:var(--primary); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; border: 1px solid rgba(99,102,241,0.3);">
+                                    ${(u.username || u.first_name || 'U').charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                    <b style="font-size:14px; color:#FFF;">${u.first_name || 'No Name'} ${u.username ? '(@'+u.username+')' : ''}</b><br>
+                                    <span style="font-size:11px; color:var(--text-muted); font-family:monospace;">ID: ${id}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td><b style="color:var(--primary); font-size:15px; text-shadow:0 0 5px rgba(99,102,241,0.4);">${(u.balance_wdc || 0).toLocaleString()}</b></td>
+                        <td><span class="badge dark"><i class="fa-solid fa-network-wired"></i> ${u.total_referrals || 0} Nodes</span></td>
+                        <td><span class="badge dark"><i class="fa-solid fa-microchip"></i> ${compTasks} Executed</span></td>
+                        <td><span class="${banClass}">${banTxt}</span></td>
+                        <td>
+                            <div class="action-btns">
+                                <button class="btn btn-warning" onclick="editUserBalance('${id}', ${u.balance_wdc || 0})" title="Modify Balance"><i class="fa-solid fa-pen-nib"></i></button>
+                                <button class="btn ${isBanned ? 'btn-success' : 'btn-danger'}" onclick="toggleBan('${id}', ${isBanned})" title="${isBanned ? 'Restore Access' : 'Revoke Access'}"><i class="fa-solid ${isBanned ? 'fa-unlock' : 'fa-lock'}"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function editUserBalance(id, currentBal) {
+            let newVal = prompt("Enter precise new balance for user entity:", currentBal);
+            if(newVal !== null && newVal !== "") {
+                db.collection('users').doc(id).update({ balance_wdc: parseFloat(newVal) })
+                .then(() => { showToast("Balance synchronized.", "success"); loadUsers(); });
+            }
+        }
+
+        function toggleBan(id, isCurrentlyBanned) {
+            if(confirm(isCurrentlyBanned ? "Restore network access for this entity?" : "Revoke network access and ban entity?")) {
+                db.collection('users').doc(id).update({ isBanned: !isCurrentlyBanned })
+                .then(() => { showToast("Access rights modified.", "warning"); loadUsers(); });
+            }
+        }
+
+        function createTask() {
+            const title = document.getElementById('taskTitle').value;
+            const reward = parseInt(document.getElementById('taskReward').value);
+            const platform = document.getElementById('taskPlatform').value;
+            const link = document.getElementById('taskLink').value;
+            const waitTime = parseInt(document.getElementById('taskWaitTime').value) || 10;
+            const limit = parseInt(document.getElementById('taskLimit').value) || 0;
+            const isRepeatable = document.getElementById('taskRepeat').value === 'true';
+            const iconUrl = document.getElementById('taskIconUrl').value.trim();
+
+            if(!title || !reward || !link) return showToast("Critical fields missing data.", "danger");
+
+            let taskData = {
+                title, reward, platform, link, waitTime, limit, completedCount: 0,
+                isRepeatable: isRepeatable,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            if(iconUrl) taskData.icon_url = iconUrl;
+
+            db.collection('tasks').add(taskData).then(() => {
+                showToast("Task Blueprint Deployed to Network!", "success");
+                document.getElementById('taskTitle').value = '';
+                document.getElementById('taskLink').value = '';
+                document.getElementById('taskIconUrl').value = '';
+            });
+        }
+
+        function loadTasks() {
+            db.collection('tasks').orderBy('createdAt', 'desc').onSnapshot(snap => {
+                const tbody = document.getElementById('tasksTableBody');
+                tbody.innerHTML = '';
+                if(snap.empty) { tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No active logic gates.</td></tr>'; return; }
+                
+                snap.forEach(doc => {
+                    const t = doc.data();
+                    let limitTxt = t.limit > 0 ? t.limit : 'Infinite';
+                    let progPercent = t.limit > 0 ? ((t.completedCount || 0) / t.limit) * 100 : 100;
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    ${t.icon_url ? `<img src="${t.icon_url}" style="width:24px; height:24px; border-radius:6px; object-fit:cover;">` : ''}
+                                    <div>
+                                        <b>${t.title}</b><br><a href="${t.link}" target="_blank" style="font-size:11px; color:var(--info); text-decoration:none;">${t.link.substring(0, 30)}...</a>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span class="badge dark" style="text-transform:capitalize;">${t.platform}</span></td>
+                            <td><i class="fa-regular fa-clock" style="color:var(--warning);"></i> ${t.waitTime || 10}s Auth</td>
+                            <td>
+                                <div style="font-size:12px; font-weight:700; color:#FFF; margin-bottom:4px;">${t.completedCount || 0} / ${limitTxt}</div>
+                                ${t.limit > 0 ? `<div class="progress-wrap"><div class="progress-fill" style="width:${progPercent}%;"></div></div>` : ''}
+                            </td>
+                            <td><button class="btn btn-danger" onclick="deleteTask('${doc.id}')"><i class="fa-solid fa-trash-can"></i></button></td>
+                        </tr>
+                    `;
+                });
+            });
+        }
+
+        function deleteTask(id) {
+            if(confirm("Erase this blueprint permanently?")) {
+                db.collection('tasks').doc(id).delete().then(() => showToast("Blueprint Erased.", "success"));
+            }
+        }
+
+        function createWithdrawMethod() {
+            const name = document.getElementById('wmName').value;
+            const type = document.getElementById('wmType').value;
+            const payout = document.getElementById('wmPayout').value;
+            const min = parseFloat(document.getElementById('wmMin').value) || 0;
+            const fee = parseFloat(document.getElementById('wmFee').value) || 0;
+            const reqInput = document.getElementById('wmReqInput').value === 'yes';
+            const inputLabel = document.getElementById('wmInputTitle').value;
+            const customIcon = document.getElementById('wmIconUrl').value.trim();
+
+            if(!name) return showToast("Gateway requires an identity string.", "danger");
+
+            let wmObj = {
+                name, type, payout, min_amount: min, gas_fee: fee, 
+                require_wallet: reqInput, wallet_label: inputLabel, active: true, order: 1
+            };
+            if(customIcon) wmObj.bg_color = `url(${customIcon}) center/cover`; 
+            
+            db.collection('withdraw_methods').add(wmObj).then(() => {
+                showToast("Node Successfully Mounted!", "success");
+                document.getElementById('wmName').value = '';
+                document.getElementById('wmIconUrl').value = '';
+            });
+        }
+
+        function loadWithdrawMethods() {
+            db.collection('withdraw_methods').onSnapshot(snap => {
+                const tbody = document.getElementById('wmTableBody');
+                tbody.innerHTML = '';
+                if(snap.empty) { tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No gateways detected.</td></tr>'; return; }
+                
+                snap.forEach(doc => {
+                    const m = doc.data();
+                    let typeClass = m.type === 'bep20' ? 'success' : (m.type === 'cb' ? 'info' : 'pending');
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><b style="font-size:15px;">${m.name}</b></td>
+                            <td><span class="badge ${typeClass}">${m.type}</span></td>
+                            <td><b style="color:var(--success);">${m.min_amount}</b></td>
+                            <td><span class="badge dark">${m.payout}</span></td>
+                            <td><button class="btn btn-danger" onclick="deleteWm('${doc.id}')"><i class="fa-solid fa-power-off"></i></button></td>
+                        </tr>
+                    `;
+                });
+            });
+        }
+
+        function deleteWm(id) {
+            if(confirm("Dismantle this gateway node?")) {
+                db.collection('withdraw_methods').doc(id).delete().then(() => showToast("Node Dismantled.", "warning"));
+            }
+        }
+
+        function copyWalletText(text, btnElement) {
+            navigator.clipboard.writeText(text).then(() => {
+                const originalHtml = btnElement.innerHTML;
+                btnElement.innerHTML = '<i class="fa-solid fa-check"></i>';
+                btnElement.style.color = "var(--success)";
+                showToast("Wallet Address Copied!", "success");
+                
+                setTimeout(() => {
+                    btnElement.innerHTML = originalHtml;
+                    btnElement.style.color = "var(--text-muted)";
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy: ', err);
+                showToast("Clipboard access denied.", "danger");
+            });
+        }
+
+        function loadWithdrawals() {
+            db.collection('withdraw_requests').orderBy('timestamp', 'desc').onSnapshot(snap => {
+                const tbody = document.getElementById('withdrawTableBody');
+                tbody.innerHTML = '';
+                if(snap.empty) { tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">Ledger is empty.</td></tr>'; return; }
+                
+                snap.forEach(doc => {
+                    const w = doc.data();
+                    let badgeClass = w.status === 'Pending' ? 'pending' : (w.status === 'Approved' ? 'approved' : 'rejected');
+                    
+                    let actionsHtml = '';
+                    if(w.status === 'Pending') {
+                        const safeUser = (w.username || 'User').replace(/'/g, "\\'");
+                        const safeWallet = (w.walletAddress || '').replace(/'/g, "\\'");
+                        const safeGateway = (w.gateway || '').replace(/'/g, "\\'");
+
+                        actionsHtml = `
+                            <div class="action-btns">
+                                <button class="btn btn-success" onclick="approveWd('${doc.id}', '${w.userId}', ${w.amount}, '${safeUser}', '${safeWallet}', '${safeGateway}')"><i class="fa-solid fa-check"></i> Authorize</button>
+                                <button class="btn btn-danger" onclick="rejectWd('${doc.id}', '${w.userId}', ${w.amount})"><i class="fa-solid fa-ban"></i> Block & Refund</button>
+                            </div>
+                        `;
+                    } else {
+                        actionsHtml = `<span style="font-size:12px; color:var(--text-muted);"><i class="fa-solid fa-lock"></i> Hash Sealed</span>`;
+                    }
+
+                    let usdtValue = (w.amount * globalWdcRate).toFixed(4);
+                    let safeWalletCopy = (w.walletAddress || '').replace(/'/g, "\\'");
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><b>${w.username}</b><br><span style="font-size:11px; color:var(--text-muted); font-family:monospace;">${w.userId}</span></td>
+                            <td><span class="badge dark">${w.gateway}</span></td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                                    <b style="color:var(--success); font-size:15px;">${w.amount} <span style="font-size:10px;">Points</span></b>
+                                    <span style="font-size:12px; font-weight:800; color:#10b981; background:rgba(16,185,129,0.15); padding:2px 6px; border-radius:6px; border:1px solid rgba(16,185,129,0.2);">≈ $${usdtValue}</span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.2); padding: 4px 8px; border-radius: 8px; width: max-content; border: 1px solid var(--border);">
+                                    <span style="font-size:12px; color:var(--info); font-family:monospace;">${w.walletAddress}</span>
+                                    <button class="copy-btn" onclick="copyWalletText('${safeWalletCopy}', this)" title="Copy Address">
+                                        <i class="fa-regular fa-copy"></i>
+                                    </button>
+                                </div>
+                            </td>
+                            <td><span class="badge ${badgeClass}">${w.status}</span></td>
+                            <td>${actionsHtml}</td>
+                        </tr>
+                    `;
+                });
+            });
+        }
+
+        function approveWd(id, userId, amount, username, wallet, gateway) {
+            currentApproval = { id, userId, amount, username, wallet, gateway };
+            document.getElementById('approveNetwork').value = gateway; 
+            document.getElementById('approveTxHash').value = '';
+            document.getElementById('approvalModal').style.display = 'flex';
+        }
+
+        function closeApprovalModal() {
+            document.getElementById('approvalModal').style.display = 'none';
+            currentApproval = {};
+        }
+
+        function submitApproval() {
+            const network = document.getElementById('approveNetwork').value.trim();
+            const txHash = document.getElementById('approveTxHash').value.trim();
+
+            if(!network || !txHash) {
+                showToast("Network and TX Hash are required!", "danger");
+                return;
+            }
+
+            const { id, userId, amount, username, wallet, gateway } = currentApproval;
+            let usdtValue = (amount * globalWdcRate).toFixed(4);
+            const btn = document.getElementById('btnConfirmApproval');
+
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+            btn.disabled = true;
+
+            db.collection('withdraw_requests').doc(id).update({ status: 'Approved' }).then(async () => {
+                showToast("Transaction Authorized & Hash Sealed.", "success");
+                closeApprovalModal();
+                
+                btn.innerHTML = '<i class="fa-solid fa-check-double"></i> Confirm';
+                btn.disabled = false;
+
+                let proofMsg = `💰 <b>Withdrawal Approved!</b>\n\n` +
+                               `💵 <b>Amount:</b> ${globalCoinName} ${amount} - $${usdtValue} USDT\n` +
+                               `🟣 <b>Network:</b> <b>${network}</b>\n` +
+                               `💼 <b>Address:</b> <code>${wallet}</code>\n` +
+                               `🌐 <b>TX Hash:</b> <code>${txHash}</code>\n\n` +
+                               `⚡ <i>Your USDT has been sent to your wallet!</i>`;
+
+                sendTelegramMessage(userId, proofMsg);
+
+                try {
+                    const sysDoc = await db.collection('settings').doc('system').get();
+                    if(sysDoc.exists && sysDoc.data().proof_channel) {
+                        let chId = sysDoc.data().proof_channel;
+                        sendTelegramMessage(chId, proofMsg);
+                    }
+                } catch(e) { console.error("Proof Channel Error:", e); }
+
+            }).catch(err => {
+                console.error(err);
+                showToast("Smart Contract Failure.", "danger");
+                btn.innerHTML = '<i class="fa-solid fa-check-double"></i> Confirm';
+                btn.disabled = false;
+            });
+        }
+
+        function rejectWd(id, userId, amount) {
+            if(!confirm("Block transaction? Funds will auto-route back to user's internal ledger.")) return;
+            
+            db.runTransaction(async (t) => {
+                const wRef = db.collection('withdraw_requests').doc(id);
+                const uRef = db.collection('users').doc(userId);
+                
+                t.update(wRef, { status: 'Rejected' });
+                t.update(uRef, { balance_wdc: firebase.firestore.FieldValue.increment(amount) });
+            }).then(() => {
+                showToast("Funds Auto-Refunded to User.", "warning");
+                sendTelegramMessage(userId, `❌ <b>Withdrawal Rejected</b>\n\nYour request for ${amount} points was declined by the system. The funds have been safely returned to your app balance.`);
+            }).catch(err => {
+                console.error(err);
+                showToast("Smart Contract Failure during refund.", "danger");
+            });
+        }
+
+        function loadAllSettings() {
+            db.collection('settings').doc('system').get().then(doc => {
+                if(doc.exists) {
+                    globalCoinName = doc.data().coin_name || 'WDC';
+                    document.getElementById('setCoinName').value = globalCoinName;
+                    document.getElementById('setRefBonus').value = doc.data().referral_bonus || 50;
+                    
+                    globalWdcRate = doc.data().wdc_rate || 0.0001;
+                    document.getElementById('setWdcRate').value = globalWdcRate;
+                    
+                    document.getElementById('setMinWithdraw').value = doc.data().min_withdraw || 300; 
+                    document.getElementById('setProofChannel').value = doc.data().proof_channel || '';
+                }
+            });
+            db.collection('settings').doc('games').get().then(doc => {
+                if(doc.exists) {
+                    document.getElementById('setChestCost').value = doc.data().chest_cost || 50;
+                    document.getElementById('setTttCost').value = doc.data().ttt_cost || 100;
+                    document.getElementById('setTttLimit').value = doc.data().ttt_limit || 6;
+                    document.getElementById('setTttWin').value = doc.data().ttt_win_reward || 200;
+                    document.getElementById('setTttDraw').value = doc.data().ttt_draw_reward || 100;
+                    document.getElementById('setTttLose').value = doc.data().ttt_lose_reward || 50;
+                }
+            });
+            db.collection('settings').doc('ads').get().then(doc => {
+                if(doc.exists) {
+                    document.getElementById('setAdZone').value = doc.data().zone_id || '9693168';
+                    document.getElementById('setAdReward').value = doc.data().reward_amount || 50;
+                    document.getElementById('setAdLimit').value = doc.data().ads_limit || 1000;
+                }
+            });
+            db.collection('settings').doc('bot').get().then(doc => {
+                if(doc.exists) { 
+                    document.getElementById('setBotToken').value = doc.data().token || ''; 
+                    document.getElementById('welcomeText').value = doc.data().welcome_msg || 'Welcome to WhaleDrop!'; 
+                }
+            });
+        }
+
+        function saveSystemSettings() {
+            const newRate = parseFloat(document.getElementById('setWdcRate').value);
+            globalWdcRate = newRate;
+            globalCoinName = document.getElementById('setCoinName').value;
+
+            db.collection('settings').doc('system').set({
+                coin_name: globalCoinName,
+                referral_bonus: parseInt(document.getElementById('setRefBonus').value),
+                wdc_rate: newRate,
+                min_withdraw: parseInt(document.getElementById('setMinWithdraw').value) || 300,
+                proof_channel: document.getElementById('setProofChannel').value.trim()
+            }, {merge:true}).then(() => {
+                showToast("System Protocol Updated!", "success");
+                loadWithdrawals();
+            });
+        }
+
+        function saveGameSettings() {
+            db.collection('settings').doc('games').set({
+                chest_cost: parseInt(document.getElementById('setChestCost').value),
+                ttt_cost: parseInt(document.getElementById('setTttCost').value),
+                ttt_limit: parseInt(document.getElementById('setTttLimit').value),
+                ttt_win_reward: parseInt(document.getElementById('setTttWin').value),
+                ttt_draw_reward: parseInt(document.getElementById('setTttDraw').value),
+                ttt_lose_reward: parseInt(document.getElementById('setTttLose').value)
+            }, {merge:true}).then(() => showToast("Algorithms Synchronized!", "success"));
+        }
+
+        function saveAdSettings() {
+            db.collection('settings').doc('ads').set({
+                zone_id: document.getElementById('setAdZone').value,
+                reward_amount: parseInt(document.getElementById('setAdReward').value),
+                ads_limit: parseInt(document.getElementById('setAdLimit').value)
+            }, {merge:true}).then(() => showToast("Monetag Config Saved!", "success"));
+        }
+
+        function saveWelcomeMessage() {
+            db.collection('settings').doc('bot').set({
+                welcome_msg: document.getElementById('welcomeText').value
+            }, {merge:true}).then(() => showToast("Bot Sequence Programmed!", "success"));
+        }
+
+        // ================= SMART BROADCAST SYSTEM (LOCAL CACHE + DELAY) =================
+        async function sendTelegramMessage(userId, textMsg, replyMarkup = null, imageUrl = null) {
+            const botDoc = await db.collection('settings').doc('bot').get();
+            if (!botDoc.exists || !botDoc.data().token) return;
+            const botToken = botDoc.data().token;
+            
+            let endpoint = imageUrl ? 'sendPhoto' : 'sendMessage';
+            let payload = { chat_id: userId, parse_mode: 'HTML' };
+            
+            if(imageUrl) {
+                payload.photo = imageUrl;
+                payload.caption = textMsg;
+            } else {
+                payload.text = textMsg;
+            }
+
+            if(replyMarkup) payload.reply_markup = replyMarkup;
+
+            try {
+                await fetch(`https://api.telegram.org/bot${botToken}/${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (e) {
+                console.error("Msg sending error: ", e);
+            }
+        }
+
+        function clearBroadcastHistory() {
+            if(confirm("Are you sure you want to clear the broadcast cache? Next broadcast will send messages to everyone from the beginning.")) {
+                localStorage.removeItem('bc_sent_ids');
+                showToast("Broadcast History Cleared!", "success");
+                document.getElementById('bcProgressText').innerText = "0 / 0 Sent";
+                document.getElementById('bcProgressBar').style.width = "0%";
+            }
+        }
+
+        function updateBcProgress(sent, total) {
+            document.getElementById('bcProgressText').innerText = `${sent} / ${total} Sent`;
+            let percent = total === 0 ? 0 : (sent / total) * 100;
+            document.getElementById('bcProgressBar').style.width = `${percent}%`;
+        }
+
+        function resetBcUI() {
+            isBroadcasting = false;
+            document.getElementById('btnSendBc').disabled = false;
+            document.getElementById('bcStatusText').innerText = "Broadcast Paused or Completed.";
+            document.getElementById('btnSendBc').innerHTML = `<i class="fa-solid fa-rss"></i> Transmit Broadcast`;
+        }
+
+        async function sendBroadcast() {
+            if (isBroadcasting) {
+                showToast("Broadcast is already running! Please wait.", "warning");
+                return;
+            }
+
+            const target = document.getElementById('bcTarget').value.trim();
+            const rawMsg = document.getElementById('bcMessage').value;
+            const title = document.getElementById('bcTitle').value;
+            const icon = document.getElementById('bcIcon').value;
+            const btnText = document.getElementById('bcBtnText').value;
+            const btnUrl = document.getElementById('bcBtnUrl').value;
+            const imageUrl = document.getElementById('bcImageUrl').value.trim();
+
+            if(!rawMsg) { showToast("Payload requires content to transmit.", "danger"); return; }
+            
+            let finalMsg = "";
+            if(title) finalMsg += `<b>${icon ? icon + ' ' : ''}${title}</b>\n\n`;
+            finalMsg += rawMsg;
+
+            let replyMarkup = null;
+            if(btnText && btnUrl) {
+                replyMarkup = {
+                    inline_keyboard: [[ { text: btnText, url: btnUrl } ]]
+                };
+            }
+
+            // Single Target Mode
+            if(target) {
+                sendTelegramMessage(target, finalMsg, replyMarkup, imageUrl);
+                showToast("Transmission targeted to UID: " + target, "success");
+                document.getElementById('bcMessage').value = '';
+                return;
+            } 
+            
+            // Mass Broadcast Mode
+            if(!confirm("CRITICAL PROTOCOL: Start Mass Broadcast? Keep this tab OPEN until it finishes.")) return;
+            
+            isBroadcasting = true;
+            document.getElementById('btnSendBc').disabled = true;
+            document.getElementById('btnSendBc').innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Broadcasting...`;
+            document.getElementById('bcProgressContainer').style.display = 'block';
+            document.getElementById('bcStatusText').innerText = "Broadcasting... DO NOT CLOSE THIS TAB!";
+            
+            showToast("Fetching user list from Database...", "info");
+            
+            try {
+                // 1. Fetch ALL users
+                const snap = await db.collection('users').get();
+                let allUsers = [];
+                snap.forEach(doc => allUsers.push(doc.id));
+                
+                // 2. Load Local Cache
+                let savedSentList = JSON.parse(localStorage.getItem('bc_sent_ids') || '[]');
+                let sentSet = new Set(savedSentList);
+                
+                // 3. Filter pending users
+                let pendingUsers = allUsers.filter(id => !sentSet.has(id));
+                let totalToSend = pendingUsers.length;
+                let initiallySent = savedSentList.length;
+                let totalUsers = allUsers.length;
+
+                updateBcProgress(initiallySent, totalUsers);
+
+                if (totalToSend === 0) {
+                    showToast("Everyone in the DB has already received this. Click 'Clear Sent History' to restart.", "warning");
+                    resetBcUI();
+                    return;
+                }
+
+                showToast(`Found ${totalToSend} pending users. Starting Loop...`, "info");
+
+                // 4. Send Loop with Delay
+                for (let i = 0; i < pendingUsers.length; i++) {
+                    let uid = pendingUsers[i];
+                    
+                    // Send Message
+                    await sendTelegramMessage(uid, finalMsg, replyMarkup, imageUrl);
+                    
+                    // Save to Cache Instantly (Protects against tab close)
+                    savedSentList.push(uid);
+                    localStorage.setItem('bc_sent_ids', JSON.stringify(savedSentList));
+                    
+                    // Update UI Progress
+                    updateBcProgress(savedSentList.length, totalUsers);
+
+                    // Delay Logic: Wait 10 seconds after every 50 users (Protects from Telegram Ban)
+                    if ((i + 1) % 50 === 0 && i !== pendingUsers.length - 1) {
+                        document.getElementById('bcStatusText').innerText = `Cooling down for 10 seconds to avoid ban...`;
+                        await new Promise(resolve => setTimeout(resolve, 10000));
+                        document.getElementById('bcStatusText').innerText = "Broadcasting... DO NOT CLOSE THIS TAB!";
+                    } else {
+                        // Very small micro-delay (50ms) between normal messages to keep it smooth
+                        await new Promise(resolve => setTimeout(resolve, 50));
+                    }
+                }
+
+                showToast(`Mass Transmission Complete! Successfully reached ${totalToSend} nodes.`, "success");
+                document.getElementById('bcMessage').value = '';
+            } catch(error) {
+                console.error("Broadcast Error:", error);
+                showToast("Error during broadcast. Check console.", "danger");
+            }
+            
+            resetBcUI();
+        }
+    </script>
+</body>
+</html>
